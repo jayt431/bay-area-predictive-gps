@@ -50,10 +50,10 @@
   },
   "CM": {
     "agency": "Commute.org",
-    "start": "20261105",
+    "start": "20261201",
     "end": "20270630",
-    "version": "20261105",
-    "generated": "11/5/2026 12:57:07 PM"
+    "version": "20261130",
+    "generated": "11/30/2026 9:05:29 PM"
   },
   "CT": {
     "agency": "Caltrain",
@@ -171,8 +171,8 @@
     "agency": "SF Bay Ferry",
     "start": "20261102",
     "end": "20270228",
-    "version": "20261124",
-    "generated": "11/24/2026 10:21:16 PM"
+    "version": "20261201",
+    "generated": "12/1/2026 11:58:52 PM"
   },
   "SC": {
     "agency": "VTA",
@@ -185,8 +185,8 @@
     "agency": "Solano Express",
     "start": "20260803",
     "end": "20280731",
-    "version": "20261007",
-    "generated": "10/7/2026 11:14:00 AM"
+    "version": "20261201",
+    "generated": "12/1/2026 11:24:40 AM"
   },
   "SF": {
     "agency": "Muni",
