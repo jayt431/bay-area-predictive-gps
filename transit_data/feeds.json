@@ -171,15 +171,15 @@
     "agency": "SF Bay Ferry",
     "start": "20261102",
     "end": "20270228",
-    "version": "20261201",
-    "generated": "12/1/2026 11:58:52 PM"
+    "version": "20261202",
+    "generated": "12/2/2026 11:44:31 AM"
   },
   "SC": {
     "agency": "VTA",
     "start": "20261026",
     "end": "20270110",
-    "version": "20261116",
-    "generated": "11/16/2026 8:41:04 PM"
+    "version": "20261202",
+    "generated": "12/2/2026 7:53:17 PM"
   },
   "SE": {
     "agency": "Solano Express",
@@ -241,8 +241,8 @@
     "agency": "SolTrans",
     "start": "20261128",
     "end": "20271231",
-    "version": "20261129",
-    "generated": "11/29/2026 10:21:27 AM"
+    "version": "20261202",
+    "generated": "12/2/2026 10:37:16 AM"
   },
   "TF": {
     "agency": "Treasure Island Ferry",
