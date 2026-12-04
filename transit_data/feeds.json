@@ -178,8 +178,8 @@
     "agency": "VTA",
     "start": "20261026",
     "end": "20270110",
-    "version": "20261202",
-    "generated": "12/2/2026 7:53:17 PM"
+    "version": "20261203",
+    "generated": "12/3/2026 9:17:41 PM"
   },
   "SE": {
     "agency": "Solano Express",
@@ -276,14 +276,14 @@
     "agency": "WestCAT",
     "start": "20260912",
     "end": "20270611",
-    "version": "20261126",
-    "generated": "11/26/2026 10:10:59 AM"
+    "version": "20261203",
+    "generated": "12/3/2026 12:16:20 PM"
   },
   "WH": {
     "agency": "Wheels",
     "start": "20260921",
     "end": "20270129",
-    "version": "20261125",
-    "generated": "11/25/2026 2:08:13 PM"
+    "version": "20261203",
+    "generated": "12/3/2026 7:02:22 AM"
   }
 }
