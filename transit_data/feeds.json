@@ -3,8 +3,8 @@
     "agency": "Tri Delta",
     "start": "20260809",
     "end": "20271231",
-    "version": "20260810",
-    "generated": "8/10/2026 7:13:29 PM"
+    "version": "20261209",
+    "generated": "12/9/2026 9:56:00 AM"
   },
   "AC": {
     "agency": "AC Transit",
@@ -190,10 +190,10 @@
   },
   "SF": {
     "agency": "Muni",
-    "start": "20260829",
-    "end": "20270115",
-    "version": "20260829",
-    "generated": "8/29/2026 1:05:04 AM"
+    "start": "20261205",
+    "end": "20270129",
+    "version": "20261208",
+    "generated": "12/8/2026 3:07:19 PM"
   },
   "SI": {
     "agency": "SFO AirTrain",
