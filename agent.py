@@ -177,6 +177,8 @@ def _format_trip_context(ctx: dict) -> str:
         + (f" Usual for this hour: {ctx['typical_min']} min "
            f"({ctx['traffic_delta_min']:+d} min)." if ctx.get("typical_min") is not None
            and ctx.get("traffic_delta_min") is not None else "")
+        + (f" About {ctx['traffic_min']} min of the ETA is traffic, compared with empty roads."
+           if ctx.get("traffic_min") else "")
         + (f" Leave by {ctx['leave_by_text']}." if ctx.get("leave_by_text") else ""),
         "",
         "Predicted disruptions on the route:",
