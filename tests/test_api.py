@@ -87,3 +87,18 @@ def test_opening_the_app_locked_is_not_a_wrong_passcode(client):
             client.get("/api/places", headers={"X-Schedule-Passcode": "wrong"})
         assert client.get("/api/places", headers={"X-Schedule-Passcode": "s3cret"}).status_code == 429
     app._failures.clear()
+
+
+def test_health_says_when_mapbox_refuses_the_server(client):
+    # The page's token is locked to the website; the server got 403 on every
+    # request, so no scheduled drive was ever planned, and nothing said so.
+    import mapbox
+    with mock.patch.dict(os.environ, {"MAPBOX_TOKEN": "page", "MAPBOX_SERVER_TOKEN": ""}):
+        with mock.patch("mapbox.requests.get", return_value=mock.Mock(status_code=403)) as asked:
+            assert client.get("/api/health").get_json()["server_routing"] == "refused"
+            client.get("/api/health")
+        assert asked.call_count == 1                       # remembered, not asked every time
+    with mock.patch.dict(os.environ, {"MAPBOX_TOKEN": "page", "MAPBOX_SERVER_TOKEN": "server"}):
+        with mock.patch("mapbox.requests.get", return_value=mock.Mock(status_code=200)) as asked:
+            assert mapbox.status() == "ok"
+        assert asked.call_args.kwargs["params"]["access_token"] == "server"

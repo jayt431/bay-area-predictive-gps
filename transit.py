@@ -49,6 +49,8 @@ from pathlib import Path
 from time import monotonic
 
 import requests
+
+import mapbox
 from dateutil import tz
 
 _DATA_DIR = Path(__file__).parent / "transit_data"
@@ -280,7 +282,7 @@ def _walk(frm: tuple[float, float], to: tuple[float, float], estimate_s: float) 
         return _walk_cache[key]
     straight = {"duration_s": round(estimate_s), "distance_m": round(_meters(frm[0], frm[1], to[0], to[1]) * DETOUR),
                 "coords": [[frm[1], frm[0]], [to[1], to[0]]]}
-    token = os.environ.get("MAPBOX_TOKEN")
+    token = mapbox.server_token()
     if not token or straight["distance_m"] < 30:
         return straight
     try:

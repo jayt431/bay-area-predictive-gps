@@ -63,6 +63,11 @@ On Render, the same vars are set in the dashboard's Environment tab.
 Env vars:
 - `MAPBOX_TOKEN` — required for the map UI (public `pk.` token; URL-restricted to
   the onrender.com domain on the live site)
+- `MAPBOX_SERVER_TOKEN` — the server's own Mapbox token, **no URL
+  restriction**, never sent to a browser (`mapbox.py`). The page's token is
+  locked by Referer, so Mapbox answers the server's requests with 403:
+  without this, scheduled drives/walks/bikes can't be planned on the live
+  site and no alert goes out. `/api/health` → `server_routing` must say `ok`
 - `ANTHROPIC_API_KEY` — enables the real AI trip brief; without it the brief and
   agent fall back gracefully
 - `OPENWEATHER_API_KEY` — live weather (free tier)
@@ -175,6 +180,7 @@ domain migration, which left parking looking like a dead button for weeks.
 | Variable | `.env` (local) | Render (prod) | Elsewhere |
 |----------|----------------|---------------|-----------|
 | `MAPBOX_TOKEN` | yes | yes | URL restriction set in the Mapbox dashboard |
+| `MAPBOX_SERVER_TOKEN` | not needed (the local token has no restriction) | **yes — required** | a second token in the Mapbox dashboard with no URL restriction |
 | `OPENWEATHER_API_KEY` | yes | yes | — |
 | `NEWSAPI_KEY` | yes | yes | — |
 | `TRAFFIC_511_TOKEN` | yes | yes | **also** a GitHub Actions repo secret, for the nightly schedule refresh |

@@ -16,7 +16,7 @@ import tempfile
 from datetime import date, timedelta
 from pathlib import Path
 
-for key in ("MAPBOX_TOKEN", "TRAFFIC_511_TOKEN", "TICKETMASTER_API_KEY", "SCHEDULE_PASSCODE",
+for key in ("MAPBOX_TOKEN", "MAPBOX_SERVER_TOKEN", "TRAFFIC_511_TOKEN", "TICKETMASTER_API_KEY", "SCHEDULE_PASSCODE",
             "CRON_SECRET", "DATABASE_URL", "RESEND_API_KEY", "ANTHROPIC_API_KEY",
             "OPENWEATHER_API_KEY", "NEWSAPI_KEY"):
     os.environ.pop(key, None)

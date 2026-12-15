@@ -324,6 +324,20 @@ without a passcode as a *wrong* passcode. Open it ten times in fifteen minutes
 and it refused the right one too. The lock exists to stop guessing, and
 sending nothing isn't a guess, so only real wrong answers count now.
 
+### The alerts that never went out
+The most serious bug so far, and the quietest. The Mapbox key on the live site
+is locked to the website's address, which stops anyone else using it. But the
+alerts aren't planned by the website in someone's browser; they're planned by
+the server, and to Mapbox the server looked like a stranger. Every request
+was refused. So on the live site, no scheduled drive, walk or bike trip could
+be planned, and no alert for one ever arrived.
+
+It hid for weeks because it worked perfectly on a laptop, where the key has no
+lock, and because the server treated "refused" like "no route found". The fix
+is a second key that only the server holds. The health page now has a
+`server_routing` line that says `refused` out loud. The lesson: check a
+feature where it really runs, not only where it's built.
+
 ### Keeping score
 The honest question about this app is whether its forecasts are any good, and
 whether they ever change what you do. Until now there was no way to answer
@@ -545,7 +559,7 @@ do. Picking now waits for the map.
 ### A test suite that runs on every push
 Almost every bug this project hit was found by a check run once by hand and
 then thrown away — so nothing stopped the same bug coming back. Those checks
-are now a permanent suite of 92 tests that runs in about three seconds, needs
+are now a permanent suite of 93 tests that runs in about three seconds, needs
 no keys and no internet, and runs automatically on GitHub on every push.
 
 Most tests are named after the bug they guard: "the summary comes from the

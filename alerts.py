@@ -22,6 +22,7 @@ from datetime import datetime, time, timedelta
 import requests
 
 import events
+import mapbox
 import mock_data
 import places
 import realtime
@@ -125,7 +126,7 @@ def route(origin: tuple[float, float], destination: tuple[float, float],
             "distance_mi": round(best["distance_m"] / 1609.34, 1),
             "transit": best,
         }
-    token = token or os.environ.get("MAPBOX_TOKEN", "")
+    token = token or mapbox.server_token()
     if not token:
         return None
     mode = normalize_mode(mode)

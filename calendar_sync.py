@@ -25,6 +25,8 @@ import re
 from datetime import datetime, timedelta
 
 import requests
+
+import mapbox
 from dateutil import rrule as dateutil_rrule
 from dateutil import tz
 
@@ -195,7 +197,7 @@ def geocode(query: str, token: str | None = None) -> tuple[float, float, str] | 
     Returns None rather than a guess when the match is weak — a trip routed to
     the wrong place is worse than a trip the user is told was skipped.
     """
-    token = token or os.environ.get("MAPBOX_TOKEN", "")
+    token = token or mapbox.server_token()
     if not token or not query:
         return None
     try:

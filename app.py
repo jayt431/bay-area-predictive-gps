@@ -31,6 +31,7 @@ import calendar_sync
 import realtime
 import transit
 import events
+import mapbox
 import mock_data
 import places
 import push
@@ -118,6 +119,9 @@ def health():
         "weather_key": bool(os.environ.get("OPENWEATHER_API_KEY")),
         "news_key": bool(os.environ.get("NEWSAPI_KEY")),
         "traffic_511": bool(os.environ.get("TRAFFIC_511_TOKEN")),
+        # Whether the *server* may use Mapbox. "refused" means scheduled trips
+        # can't be planned and no alert for one goes out: see mapbox.py.
+        "server_routing": mapbox.status(),
         # How many agencies' schedules are loaded, and the earliest date a
         # major one (Muni, BART, Caltrain, AC, SamTrans, VTA, Golden Gate)
         # stops covering. The nightly refresh should keep that moving forward.
