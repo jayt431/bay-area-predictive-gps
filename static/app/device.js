@@ -19,7 +19,7 @@ function updateInstallUI() {
   if (installPrompt) { row.hidden = false; btn.hidden = false; status.textContent = "Add it to this device like an app."; return; }
   if (isIOS()) {
     row.hidden = false; btn.hidden = true;
-    status.textContent = "In Safari: Share → Add to Home Screen, then open it from there.";
+    status.textContent = "In Safari, tap Share, then Add to Home Screen. Open it from there.";
     return;
   }
   row.hidden = true;

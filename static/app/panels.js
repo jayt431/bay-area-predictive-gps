@@ -22,27 +22,23 @@ function updateTraffic(route) {
     : delta >= 3 ? `Light traffic, but ${versus} ${hour}` : timeMode === "now" ? "Roads are clear" : "Roads are usually clear then";
 }
 
-function updateSummary(name, route, onRoute) {
+function updateSummary(name, route) {
   document.body.classList.add("has-route");
+  document.getElementById("route-summary").classList.remove("planning", "failed");
+  document.getElementById("route-error").hidden = true;
   updateTraffic(route);
-  // Leave → arrive. Transit's own plan shows this already.
   const when = document.getElementById("rs-when");
-  when.innerHTML = route.leaveAt && route.arriveAt && travelMode !== "transit"
-    ? `${timeMode === "now" ? "Leave now" : `Leave <b>${whenText(route.leaveAt)}</b>`} → arrive <b>${whenText(route.arriveAt)}</b>`
+  when.innerHTML = route.leaveAt && route.arriveAt
+    ? timeMode === "now" && !route.transit ? `Arrive <b>${whenText(route.arriveAt)}</b>`
+      : `Leave <b>${whenText(route.leaveAt)}</b>, arrive <b>${route.arriveAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</b>`
     : "";
   document.getElementById("route-summary").classList.add("open");
-  document.getElementById("rs-dest").textContent = stops.length > 1 ? `${stops.length} stops · ends at ${name}` : name;
+  document.getElementById("rs-dest").textContent = stops.length > 1 ? `${stops.length} stops to ${name}` : name;
   document.body.classList.toggle("multi-stop", stops.length > 1);
   renderStopList(route);
-  const mins = Math.round(route.duration / 60);
   const miles = (route.distance / 1609.34).toFixed(1);
-  document.getElementById("rs-eta").innerHTML = `${mins}<small> min</small>`;
-  document.getElementById("rs-dist").innerHTML = `${miles}<small> mi</small>`;
-  const reds = onRoute.filter(d => d.severity === "red").length;
-  const counted = onRoute.filter(affectsTrip).length;
-  const el = document.getElementById("rs-alerts");
-  el.textContent = counted;
-  el.className = "num" + (reds ? " danger" : counted ? " warn" : "");
+  document.getElementById("rs-eta").innerHTML = formatDuration(route.duration).replace(/([a-z]+)/g, "<small>$1</small>");
+  document.getElementById("rs-dist").textContent = `${miles} miles`;
 }
 
 function updateBell(onRoute) {
@@ -62,7 +58,7 @@ function renderAlertList(onRoute) {
   document.getElementById("alert-panel").classList.remove("show-minor");
 
   if (!onRoute.length) {
-    el.innerHTML = '<div class="alert-empty">Nothing on this route. You\'re clear.</div>';
+    el.innerHTML = `<div class="alert-empty">${currentDest ? "Nothing on this route." : "Plan a trip to see what's on the way."}</div>`;
     return;
   }
   const urgent = onRoute.filter(affectsTrip);
@@ -78,9 +74,8 @@ function renderAlertList(onRoute) {
     : '<div class="alert-empty">No crashes, closures or big events on this route.</div>';
 
   if (minor.length) {
-    html += `<div class="alert-more" onclick="toggleMinor(event)">
-      <span>${minor.length} minor ${minor.length === 1 ? "note" : "notes"}</span>
-      <span class="chev">▾</span></div>`;
+    html += `<button class="alert-more" onclick="toggleMinor(event)">
+      <span>${minor.length} minor ${minor.length === 1 ? "note" : "notes"}</span>${icon("chev", "chev")}</button>`;
     html += `<div id="alert-minor">${minor.map(row).join("")}</div>`;
   }
   el.innerHTML = html;
@@ -97,7 +92,15 @@ function openOnlyPanel(id) {
   const opening = !document.getElementById(id).classList.contains("open");
   TOP_PANELS.forEach(p => document.getElementById(p).classList.remove("open"));
   if (opening) document.getElementById(id).classList.add("open");
+  syncPanelButtons();
   return opening;
 }
 
 function toggleAlerts() { openOnlyPanel("alert-panel"); }
+function closePanels() { TOP_PANELS.forEach(p => document.getElementById(p).classList.remove("open")); syncPanelButtons(); }
+
+const PANEL_BUTTON = { "alert-panel": "bell", "feed-panel": "nearby-btn", "sched-panel": "sched-btn" };
+function syncPanelButtons() {
+  TOP_PANELS.forEach(p => document.getElementById(PANEL_BUTTON[p]).setAttribute("aria-expanded", document.getElementById(p).classList.contains("open")));
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") closePanels(); });

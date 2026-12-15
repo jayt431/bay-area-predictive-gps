@@ -25,12 +25,11 @@ function removeSaved(nameEnc) {
 function renderSaved() {
   const section = document.getElementById("saved-section");
   const row = document.getElementById("saved-row");
-  if (!saved.length) { section.style.display = "none"; return; }
-  section.style.display = "block";
+  section.hidden = !saved.length;
   row.innerHTML = saved.map(s => `
     <div class="saved-chip">
-      <span class="go" onclick="pickDestination(${s.lon},${s.lat},'${escape(s.name)}')">${s.name}</span>
-      <span class="x" onclick="removeSaved('${escape(s.name)}')" title="Remove">&times;</span>
+      <button class="go" onclick="pickDestination(${+s.lon},${+s.lat},'${escape(s.name)}')">${escapeHtml(s.name)}</button>
+      <button class="x" onclick="removeSaved('${escape(s.name)}')" aria-label="Remove ${escapeHtml(s.name)}">${icon("close")}</button>
     </div>`).join("");
 }
 
@@ -38,6 +37,7 @@ function updateStar() {
   const btn = document.getElementById("star-btn");
   const on = currentDest && isSaved(currentDest.name);
   btn.classList.toggle("on", !!on);
+  btn.setAttribute("aria-pressed", !!on);
   btn.title = on ? "Remove from saved" : "Save destination";
 }
 
@@ -49,9 +49,9 @@ const isPhone = () => window.matchMedia("(max-width: 640px)").matches;
 // the panel is a sheet over the bottom, and desktop margins are wider
 // than the screen.
 function fitPadding() {
-  if (!isPhone()) return { top: 96, bottom: 60, left: 420, right: 60 };
+  if (!isPhone()) return { top: 96, bottom: 70, left: 440, right: 70 };
   const sheet = document.getElementById("side").getBoundingClientRect().height || innerHeight * 0.45;
-  return { top: 72, bottom: Math.min(sheet, innerHeight * 0.56) + 36, left: 28, right: 28 };
+  return { top: 84, bottom: Math.min(sheet, innerHeight * 0.62) + 32, left: 32, right: 32 };
 }
 
 // Close the route: back to the search sheet, nothing drawn.
@@ -62,12 +62,11 @@ function clearRoute() {
     if (map.getSource(id)) map.getSource(id).setData(emptyFC());
   });
   ["route-summary", "parking-panel"].forEach(id => document.getElementById(id).classList.remove("open"));
-  document.body.classList.remove("has-route", "show-parking", "trip-mode", "multi-stop");
+  document.body.classList.remove("has-route", "trip-mode", "multi-stop");
   document.getElementById("search-input").value = "";
   updateBell([]); renderAlertList([]); updateStar();
 }
 
-function toggleParkingSheet() { document.body.classList.toggle("show-parking"); }
 
 // ---- Where from: home, current location, or any place ----
 // Your real home and saved places live on the server behind the schedule
@@ -221,26 +220,37 @@ function locate({ quiet = false, maxAge = 60000 } = {}) {
     navigator.geolocation.getCurrentPosition(
       pos => resolve(lastHere = { lat: pos.coords.latitude, lon: pos.coords.longitude }),
       err => {
-        const why = err.code === 1 ? "Location permission was declined" : "Couldn't get your location";
-        fromNote(origin.kind === "home" ? `${why}, so trips start from Home.` : `${why}.`);
+        const why = err.code === 1 ? "Location is off for this site" : "Couldn't find your location";
+        fromNote(quiet ? "" : origin.kind === "home" ? `${why}, so trips start from ${startName()}.` : `${why}.`);
         resolve(null);
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: maxAge });
   });
 }
 
+// Trips are planned inside the Bay Area. Someone opening the app elsewhere
+// keeps the downtown start instead of being offered a 40-hour drive.
+const inBay = p => p.lat > 36.9 && p.lat < 38.9 && p.lon > -123.6 && p.lon < -121.2;
+
 async function useCurrentLocation() {
   const here = await locate();
-  if (here) setOrigin({ name: "Current location", ...here, kind: "here" });
+  if (!here) return;
+  if (!inBay(here)) { fromNote(`You're outside the Bay Area, so trips start from ${startName()}.`); return; }
+  fromNote("");
+  setOrigin({ name: "Current location", ...here, kind: "here" });
 }
+
+const hasHome = () => !!(myPlaces && myPlaces.home);
+const startName = () => hasHome() ? "home" : "downtown San Francisco";
 
 async function startFromCurrentLocation() {
   let state = "prompt";
   try { state = (await navigator.permissions.query({ name: "geolocation" })).state; } catch {}
-  if (state === "denied") { fromNote("Location is blocked for this site, so trips start from Home."); return; }
+  // Only when it's already allowed. The first ask waits for a tap (home.js).
+  if (state !== "granted") { document.getElementById("welcome").hidden = welcomeSeen() || hasHome(); return; }
   const here = await locate({ quiet: true });
   // Don't override a start you picked yourself while the position was coming in.
-  if (here && origin.kind === "home") setOrigin({ name: "Current location", ...here, kind: "here" });
+  if (here && inBay(here) && origin.kind === "home") setOrigin({ name: "Current location", ...here, kind: "here" });
 }
 
 document.addEventListener("visibilitychange", async () => {
@@ -259,9 +269,11 @@ function updateFromUI() {
   // Home and current location show as placeholders: the box stays empty
   // and ready to type a different start into.
   if (document.activeElement !== input) input.value = origin.kind === "place" ? origin.name : "";
-  input.placeholder = origin.kind === "home" ? (myPlaces && myPlaces.home ? `Home · ${myPlaces.home.name}` : "Home")
+  input.placeholder = origin.kind === "home" ? (hasHome() ? `Home, ${myPlaces.home.name}` : SAMPLE_START)
     : origin.kind === "here" ? "Current location" : "";
-  document.getElementById("from-home").classList.toggle("on", origin.kind === "home");
+  const homeBtn = document.getElementById("from-home");
+  homeBtn.hidden = !hasHome();                 // nothing to go back to until you've set one
+  homeBtn.classList.toggle("on", origin.kind === "home");
   document.getElementById("from-here").classList.toggle("on", origin.kind === "here");
   const note = document.getElementById("from-note");
   if (origin.kind === "home") { note.hidden = !fromMessage; note.textContent = fromMessage; return; }
@@ -269,12 +281,12 @@ function updateFromUI() {
   if (origin.kind === "here") {
     // Offer "make this home" only while there's no home yet.
     note.hidden = !(myPlaces && !myPlaces.home);
-    note.innerHTML = note.hidden ? "" : `Starting from your location · <button onclick="makeHome()">Make this home</button>`;
+    note.innerHTML = note.hidden ? "" : `Starting from your location. <button onclick="makeHome()">Make this home</button>`;
     return;
   }
   note.hidden = false;
   note.innerHTML = myPlaces
-    ? `Starting from ${escapeHtml(origin.name)} · <button onclick="makeHome()">Make this home</button>`
+    ? `Starting from ${escapeHtml(origin.name)}. <button onclick="makeHome()">Make this home</button>`
     : `Starting from ${escapeHtml(origin.name)}`;
 }
 

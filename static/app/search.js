@@ -81,7 +81,7 @@ function attachPlaceSearch({ input, box, onPick, onType, near }) {
       const meta = it.group ? (it.type === "brand" ? "Brand" : "Category")
         : [it.category, milesText(it.distance)].filter(Boolean).join(" · ");
       return `<div class="sugg-item" data-i="${i}">
-        <div class="sugg-name">${escapeHtml(it.name)}${it.group ? ' <span class="sugg-tag">see nearby ›</span>' : ""}</div>
+        <div class="sugg-name">${escapeHtml(it.name)}${it.group ? ' <span class="sugg-tag">see nearby</span>' : ""}</div>
         <div class="sugg-sub">${escapeHtml([meta, it.group ? "" : shortAddress(it.address)].filter(Boolean).join(" · "))}</div></div>`;
     }).join("");
     box.classList.add("open");

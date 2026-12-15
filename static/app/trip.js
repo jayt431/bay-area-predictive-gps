@@ -54,11 +54,11 @@ function renderStopList(route) {
   const times = stopArrivals(route);
   const rows = stops.length > 1 ? stops.map((st, i) => `
     <div class="stop-row" data-i="${i}">
-      <span class="stop-handle" title="Drag to reorder" aria-label="Drag to reorder">⠿</span>
+      <span class="stop-handle" title="Drag to reorder" aria-label="Drag to reorder">${icon("drag")}</span>
       <span class="stop-n">${i + 1}</span>
       <span class="stop-name">${escapeHtml(st.name)}</span>
       <span class="stop-time">${times[i] ? whenText(times[i]) : ""}</span>
-      <button class="stop-x" onclick="removeStop(${i})" title="Remove stop" aria-label="Remove stop">×</button>
+      <button class="stop-x" onclick="removeStop(${i})" title="Remove stop" aria-label="Remove stop">${icon("close")}</button>
     </div>`).join("") : "";
   box.innerHTML = rows;
   document.getElementById("add-stop").hidden = stops.length >= MAX_STOPS;
@@ -160,18 +160,54 @@ function whenText(d) {
 async function loadRoutes() {
   const mine = ++routeSeq;
   needsFerry.clear();
-  const results = await Promise.all(MODES.map(m => m.profile ? fetchRoute(m.profile) : fetchTransit()));
-  if (mine !== routeSeq) return;           // the trip, start or time changed meanwhile
   transitChoice = 0;
   routeOptions = {};
-  MODES.forEach((m, i) => { routeOptions[m.id] = results[i]; });
+  pendingModes = new Set(MODES.map(m => m.id));
+  showPlanning();
+  // Each mode appears as it arrives, and the chosen one draws at once: a
+  // drive shouldn't wait for a transit search to finish.
+  let shown = false;
+  await Promise.all(MODES.map(async m => {
+    const r = await (m.profile ? fetchRoute(m.profile) : fetchTransit());
+    if (mine !== routeSeq) return;         // the trip, start or time changed meanwhile
+    routeOptions[m.id] = r;
+    pendingModes.delete(m.id);
+    renderModeTabs();
+    if (r && !shown && m.id === travelMode) { shown = true; await showRoute(); }
+  }));
+  if (mine !== routeSeq || shown) return;
   // Walking across the Bay has no route; fall back to a mode that has one.
-  if (!routeOptions[travelMode]) {
-    const usable = MODES.find(m => routeOptions[m.id]);
-    if (!usable) return;
-    travelMode = usable.id;
-  }
+  const usable = MODES.find(m => routeOptions[m.id]);
+  if (!usable) { showNoRoute(); return; }
+  travelMode = usable.id;
   await showRoute();
+}
+
+let pendingModes = new Set();
+
+// The panel answers the tap straight away: where you're going, and blocks
+// where the numbers will be.
+function showPlanning() {
+  const panel = document.getElementById("route-summary");
+  document.body.classList.add("has-route");
+  document.body.classList.toggle("multi-stop", stops.length > 1);
+  panel.classList.add("open", "planning");
+  panel.classList.remove("failed");
+  document.getElementById("rs-dest").textContent = stops.length > 1 ? `${stops.length} stops to ${currentDest.name}` : currentDest.name;
+  document.getElementById("brief").className = "";
+  ["departures", "transit-plan", "route-error"].forEach(id => document.getElementById(id).hidden = true);
+  document.getElementById("parking-panel").classList.remove("open");
+  renderModeTabs();
+}
+
+function showNoRoute() {
+  const panel = document.getElementById("route-summary");
+  panel.classList.remove("planning");
+  panel.classList.add("failed");
+  const box = document.getElementById("route-error");
+  box.hidden = false;
+  box.innerHTML = `${navigator.onLine ? "Couldn't find a way there." : "You're offline."}
+    <button class="conn-btn" onclick="loadRoutes()">Try again</button>`;
 }
 
 // `from` and `now` are for rerouting mid-trip: from where you are, leaving now.
@@ -192,6 +228,11 @@ async function fetchRoute(profile, points = stops, { from = origin, now = false 
     return (dir.routes && dir.routes[0]) || null;
   };
   const t = now ? null : plannedTime();
+  // The same drive on empty roads (3 AM tomorrow), to say how much of the
+  // time is traffic. "3 min slower than usual" at 8 AM hid that "usual"
+  // already had 20 minutes of rush hour in it. Asked alongside the real one.
+  const quiet = new Date(); quiet.setDate(quiet.getDate() + 1); quiet.setHours(3, 0, 0, 0);
+  const emptyRoads = profile === "driving-traffic" ? get(quiet).catch(() => null) : null;
   try {
     let r;
     if (profile === "driving-traffic" && t && timeMode === "arrive") {
@@ -210,14 +251,8 @@ async function fetchRoute(profile, points = stops, { from = origin, now = false 
       needsFerry.add(profile);
       return null;
     }
-    // The same drive on empty roads (3 AM tomorrow), to say how much of
-    // the time is traffic. "3 min slower than usual" at 8 AM hid that
-    // "usual" already had 20 minutes of rush hour in it.
-    if (profile === "driving-traffic") {
-      const quiet = new Date(); quiet.setDate(quiet.getDate() + 1); quiet.setHours(3, 0, 0, 0);
-      const empty = await get(quiet).catch(() => null);
-      if (empty) r.freeFlow = empty.duration;
-    }
+    const empty = await emptyRoads;
+    if (empty) r.freeFlow = empty.duration;
     if (timeMode === "arrive" && t) { r.arriveAt = t; r.leaveAt = new Date(t - r.duration * 1000); }
     else { r.leaveAt = t || new Date(); r.arriveAt = new Date(r.leaveAt.getTime() + r.duration * 1000); }
     return r;
@@ -392,8 +427,8 @@ function renderTransitPlan() {
   if (route.options.length > 1) {
     html += `<div class="tp-opts">` + route.options.map((o, i) => `
       <button class="tp-opt${i === transitChoice ? " on" : ""}" onclick="pickTransitOption(${i})">
-        ${o.segments.filter(s => s.kind === "transit").map(s => lineBadge(s, true)).join("›")}
-        <span class="gap"></span>${o.leave_text || ""} → ${o.arrive_text || ""} · ${formatDuration(o.duration_s)}
+        ${o.segments.filter(s => s.kind === "transit").map(s => lineBadge(s, true)).join(icon("right"))}
+        <span class="gap"></span>${o.leave_text || ""} to ${o.arrive_text || ""}<b>${formatDuration(o.duration_s)}</b>
       </button>`).join("") + `</div>`;
   }
   html += `<ol class="tp-steps">` + plan.segments.map((seg, idx) => {
@@ -470,32 +505,35 @@ function renderModeTabs() {
     const r = routeOptions[m.id];
     const time = r ? formatDuration(r.duration)
       : m.id === "transit" ? transitShortReason()
-      : needsFerry.has(m.profile) ? "Needs ferry" : "—";
+      : needsFerry.has(m.profile) ? "No way" : "None";
     const why = !r && m.id === "transit" && transitError ? `title="${escapeHtml(transitError)}"` : "";
-    return `<button class="mode-tab${m.id === travelMode ? " on" : ""}" ${r ? "" : "disabled"} ${why}
-              onclick="setMode('${m.id}')"><span class="m">${m.label}</span><span class="t">${time}</span></button>`;
+    const waiting = pendingModes.has(m.id);
+    return `<button class="mode-tab${m.id === travelMode ? " on" : ""}${waiting ? " waiting" : ""}" ${r ? "" : "disabled"} ${why}
+              aria-pressed="${m.id === travelMode}" aria-label="${m.label}, ${waiting ? "loading" : time}"
+              onclick="setMode('${m.id}')">${icon(m.icon)}<span class="t">${waiting ? "" : time}</span></button>`;
   }).join("");
 }
 
 // Why there's no transit option, in a word or two for the tab itself.
 function transitShortReason() {
   const e = (transitError || "").toLowerCase();
-  if (e.includes("walking")) return "Walk faster";
-  if (e.includes("transfer")) return "Needs transfer";
-  if (e.includes("stop within")) return "No stop near";
-  return "—";
+  if (e.includes("walking")) return "Walk it";
+  return "None";
 }
 
 function formatDuration(seconds) {
   const mins = Math.round(seconds / 60);
-  return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60} m`;
+  return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60}` : ""}`;
 }
 
 // Draw the selected mode's route and everything that depends on it:
 // disruptions along it, parking (driving only), and the brief.
+let showSeq = 0;
 async function showRoute() {
   const { name, lon, lat } = currentDest;
   const route = routeOptions[travelMode];
+  const mine = ++showSeq;                  // switching modes quickly: only the last one finishes
+  tripRoute = route; tripDisruptions = []; tripName = name;
   const line = route.geometry; // GeoJSON LineString
   renderModeTabs();
   // Dashed for walking, the usual map convention; solid otherwise.
@@ -510,6 +548,10 @@ async function showRoute() {
   // The simulated drive steps through Mapbox maneuvers, which transit has none of.
   document.getElementById("start-btn").style.display = route.transit ? "none" : "";
 
+  updateSummary(name, route);
+  if (travelMode !== "drive") clearParking(lon, lat);
+  loadDepartures(route);
+
   // Fit the map to the whole route
   const coords = line.coordinates;
   // The route plus both ends: a route starts at the nearest road, which
@@ -521,6 +563,10 @@ async function showRoute() {
   map.fitBounds(b, { padding: fitPadding(), duration: 900 });
 
   // Which disruptions fall near this route line?
+  const leave = route.leaveAt || new Date();
+  const arrive = route.arriveAt || new Date(leave.getTime() + route.duration * 1000);
+  const [civic, events] = await Promise.all([civicNearRoute(lon, lat, streetLines(route)), fetchEvents(leave, arrive), disruptionsReady]);
+  if (mine !== showSeq || !currentDest) return;
   const lines = streetLines(route);
   let onRoute = [];
   disruptions.forEach(d => {
@@ -528,26 +574,23 @@ async function showRoute() {
     const severity = onRouteSeverity(d.type, km);
     if (!severity) return;
     onRoute.push({ ...d, severity, km,
-      reason: `${d.note} (${d.time} · ${km.toFixed(1)} km from route)` });
+      reason: `${d.note} (${d.time} · ${(km / 1.609).toFixed(1)} miles from route)` });
   });
   // Real civic/mobility events (SF 311) that fall near this route
-  let civicOnRoute = await civicNearRoute(lon, lat, lines);
-  onRoute.push(...civicOnRoute);
+  onRoute.push(...civic);
   // Big events (games, concerts) whose busy window overlaps this trip. A
   // big crowd reaches further than a crash, so major ones count from
   // further away; for transit the whole route counts — a game doesn't
   // block BART's tracks, but it fills its trains.
-  const leave = route.leaveAt || new Date();
-  const arrive = route.arriveAt || new Date(leave.getTime() + route.duration * 1000);
   const eventLines = route.transit ? [turf.lineString(route.geometry.coordinates)] : lines;
   parkingEvent = null;
-  (await fetchEvents(leave, arrive)).forEach(e => {
+  events.forEach(e => {
     if (turf.distance(turf.point([lon, lat]), turf.point([e.lon, e.lat]), { units: "kilometers" }) <= 1) parkingEvent = e.name;
     const km = kmToRoute(e.lon, e.lat, eventLines);
     const severity = km <= (e.major ? 1.0 : NEAR_RED) ? "red" : km <= (e.major ? 3.0 : NEAR_YELLOW) ? "yellow" : null;
     if (!severity) return;
-    onRoute.push({ name: `🎫 ${e.name}`, lat: e.lat, lon: e.lon, severity, km, type: "event",
-      reason: `${e.reason}; ${route.transit ? "expect crowded trains and buses" : "expect heavy traffic"} (${km.toFixed(1)} km from route)` });
+    onRoute.push({ name: e.name, lat: e.lat, lon: e.lon, severity, km, type: "event",
+      reason: `${e.reason}; ${route.transit ? "expect crowded trains and buses" : "expect heavy traffic"} (${(km / 1.609).toFixed(1)} miles from route)` });
   });
   // Prioritize what matters: reds first, then closest. Cap so the map and
   // alerts stay digestible instead of flooding with every minor report.
@@ -564,16 +607,9 @@ async function showRoute() {
     })),
   });
 
-  updateSummary(name, route, onRoute);
-  // On a phone the sheet's real height is only known now that it's shown;
-  // fit again so the route isn't hidden under it.
-  if (isPhone()) setTimeout(fitRoute, 0);
+  tripDisruptions = onRoute;
   updateBell(onRoute);
   renderAlertList(onRoute);
-  // Parking only matters to a driver.
-  if (travelMode === "drive") await loadParking(lon, lat, route);
-  else clearParking(lon, lat);
-
-  tripRoute = route; tripDisruptions = onRoute; tripName = name;
-  loadBrief(name, route, onRoute, lon, lat);
+  loadBrief(name, route, onRoute, lon, lat, mine);
+  if (travelMode === "drive") loadParking(lon, lat, route);      // parking only matters to a driver
 }

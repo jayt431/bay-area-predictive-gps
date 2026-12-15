@@ -40,16 +40,18 @@ async function civicNearRoute(destLon, destLat, lines) {
     if (km > NEAR_YELLOW) return;
     const severity = (e.severity === "red" && km <= NEAR_RED) ? "red" : "yellow";
     out.push({
-      name: `${e.icon} ${e.name}`, lat: e.lat, lon: e.lon, severity, km, type: "report",
-      reason: `311 report${e.detail ? " — " + e.detail : ""} · ${e.status} · reported ${e.time} (${km.toFixed(1)} km from route)`,
+      name: e.name, lat: e.lat, lon: e.lon, severity, km, type: "report",
+      reason: `311 report${e.detail ? " — " + e.detail : ""} · ${e.status} · reported ${e.time} (${(km / 1.609).toFixed(1)} miles from route)`,
     });
   });
   return out;
 }
 
+const milesAway = km => `${(km / 1.609).toFixed(1)} miles away`;
+
 const EVENT_ICON = {
-  concert: "🎵", event: "🎫", protest: "📢", market: "🛒",
-  construction: "🚧", incident: "🚗", weather: "🌊",
+  concert: "ticket", event: "ticket", protest: "alert", market: "pin",
+  construction: "cone", incident: "alert", weather: "info",
 };
 
 // View 2: the Area Feed — major events + drive-affecting closures near a place
@@ -57,7 +59,7 @@ async function toggleFeed() {
   if (!openOnlyPanel("feed-panel")) return;
 
   const focus = currentDestPt || [origin.lon, origin.lat];
-  const label = currentDest ? currentDest.name : (origin.kind === "home" ? home.label : origin.name);
+  const label = currentDest ? currentDest.name : (origin.kind === "home" ? (hasHome() ? "home" : SAMPLE_START) : origin.name);
   document.getElementById("feed-place").textContent = `Near ${label}`;
   document.getElementById("feed-list").innerHTML = '<div class="alert-empty">Loading…</div>';
 
@@ -68,8 +70,8 @@ async function toggleFeed() {
     const km = turf.distance(here, turf.point([d.lon, d.lat]), { units: "kilometers" });
     if (km > 3) return;
     items.push({
-      icon: EVENT_ICON[d.type] || "•", title: d.name,
-      meta: `${d.time} · ${km.toFixed(1)} km away`, sub: d.note,
+      icon: EVENT_ICON[d.type] || "info", title: d.name,
+      meta: `${d.time} · ${milesAway(km)}`, sub: d.note,
       severity: ["incident", "construction", "weather"].includes(d.type) ? "red" : "yellow",
       km,
     });
@@ -78,7 +80,7 @@ async function toggleFeed() {
   (await fetchEvents(new Date(), new Date(Date.now() + 24 * 3600 * 1000))).forEach(e => {
     const km = turf.distance(here, turf.point([e.lon, e.lat]), { units: "kilometers" });
     if (km > 3) return;
-    items.push({ icon: "🎫", title: e.name, meta: `${e.start_text} · ${km.toFixed(1)} km away`,
+    items.push({ icon: "ticket", title: e.name, meta: `${e.start_text} · ${milesAway(km)}`,
       sub: `${e.venue} · about ${e.crowd.toLocaleString()} people`, severity: e.major ? "red" : "yellow", km });
   });
   // Real, active road/sidewalk closures (SF 311) near the focus — nearest few
@@ -87,7 +89,7 @@ async function toggleFeed() {
     .sort((a, b) => a.km - b.km)
     .slice(0, 6)
     .forEach(({ c, km }) => items.push({
-      icon: c.icon, title: c.name, meta: `reported ${c.time} · ${km.toFixed(1)} km away`,
+      icon: "sidewalk", title: c.name, meta: `reported ${c.time} · ${milesAway(km)}`,
       sub: c.address, severity: c.severity, km,
     }));
 
@@ -106,9 +108,9 @@ function renderFeed(items) {
   const minor = items.filter(e => e.severity !== "red");
   const row = e => `
     <div class="feed-item">
-      <div class="feed-icon">${e.icon}</div>
+      <div class="feed-icon ${e.severity}">${icon(e.icon)}</div>
       <div>
-        <div class="feed-name">${escapeHtml(e.title)}<span class="sev ${e.severity}"></span></div>
+        <div class="feed-name">${escapeHtml(e.title)}</div>
         <div class="feed-meta">${escapeHtml(e.meta)}</div>
         ${e.sub ? `<div class="feed-addr">${escapeHtml(e.sub)}</div>` : ""}
       </div>
@@ -119,9 +121,8 @@ function renderFeed(items) {
     : '<div class="alert-empty">Nothing major happening nearby.</div>';
 
   if (minor.length) {
-    html += `<div class="feed-more" onclick="toggleFeedMinor(event)">
-      <span>${minor.length} more nearby</span>
-      <span class="chev">▾</span></div>`;
+    html += `<button class="feed-more" onclick="toggleFeedMinor(event)">
+      <span>${minor.length} more nearby</span>${icon("chev", "chev")}</button>`;
     html += `<div id="feed-minor">${minor.map(row).join("")}</div>`;
   }
   el.innerHTML = html;

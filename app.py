@@ -83,7 +83,7 @@ def cache_stamped_assets(resp):
 
 @app.route("/")
 def index():
-    return render_template("index.html", mapbox_token=os.environ.get("MAPBOX_TOKEN", ""))
+    return render_template("index.html", mapbox_token=os.environ.get("MAPBOX_TOKEN", ""), home=mock_data.HOME)
 
 
 # ---- Installable app -------------------------------------------------------

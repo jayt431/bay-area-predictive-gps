@@ -9,10 +9,10 @@ function startTrip() {
 
   const mins = Math.round(tripRoute.duration / 60);
   const miles = (tripRoute.distance / 1609.34).toFixed(1);
-  document.getElementById("trip-eta").textContent = `▶ ${mins} min`;
+  document.getElementById("trip-eta").textContent = `${mins} min`;
   document.getElementById("trip-dist").textContent = ` · ${miles} mi`;
-  document.getElementById("nav-drive").textContent = "▶ Simulate";
-  document.getElementById("sim-tag").textContent = `◉ Simulating ${modeInfo().sim}`;
+  document.getElementById("nav-drive").textContent = "Preview";
+  document.getElementById("sim-tag").textContent = `Previewing the ${modeInfo().sim}`;
   // fitBounds leaves its padding on the map, and every later camera move
   // honours it. The route view's padding (a tall sheet at the bottom on a
   // phone, wide side panels on a desktop) is wrong for navigating, where
@@ -53,7 +53,7 @@ function updateStepBanner(i) {
   let sub = next ? `Then in ${fmtDist(step.distance)}: ${next.maneuver.instruction}` :
                    "Arriving at your destination";
   const near = disruptionNearStep(step.maneuver.location);
-  if (near) sub += ` · <span class="${near.severity === 'red' ? 'danger' : 'warn'}">⚠ ${near.name} ahead</span>`;
+  if (near) sub += ` · <span class="${near.severity === 'red' ? 'danger' : 'warn'}">${escapeHtml(near.name)} ahead</span>`;
   document.getElementById("nav-sub").innerHTML = sub;
 
   if (!driving) showLanes(i, null);
@@ -120,8 +120,8 @@ function startDrive() {
   if (!tripSteps.length) return;
   stopLive();
   driving = true;
-  document.getElementById("nav-drive").textContent = "⏸ Pause";
-  document.getElementById("sim-tag").textContent = `◉ Simulating ${modeInfo().sim}`;
+  document.getElementById("nav-drive").textContent = "Pause";
+  document.getElementById("sim-tag").textContent = `Previewing the ${modeInfo().sim}`;
   if (progressKm >= routeLineKm) progressKm = 0;  // restart if at the end
   lastTs = 0; smoothedBearing = null;
   driveRAF = requestAnimationFrame(driveFrame);
@@ -131,7 +131,7 @@ function stopDrive() {
   driving = false;
   if (driveRAF) cancelAnimationFrame(driveRAF);
   const btn = document.getElementById("nav-drive");
-  if (btn) btn.textContent = "▶ Simulate";
+  if (btn) btn.textContent = "Preview";
 }
 
 function driveFrame(ts) {
@@ -188,7 +188,7 @@ function showProgress(km) {
   const after = tripSteps[i + 2];
   if (after && left !== null && left < 0.3) sub += ` · then ${after.maneuver.instruction}`;
   const near = next && disruptionNearStep(next.maneuver.location);
-  if (near) sub += ` · <span class="${near.severity === "red" ? "danger" : "warn"}">⚠ ${escapeHtml(near.name)} ahead</span>`;
+  if (near) sub += ` · <span class="${near.severity === "red" ? "danger" : "warn"}">${escapeHtml(near.name)} ahead</span>`;
   const key = `${instruction}|${sub}`;
   if (key === movingKey && i === stepIndex) return;   // touch the DOM only on a change
   movingKey = key;
@@ -221,8 +221,8 @@ function startLive() {
   if (!navigator.geolocation) { setNavNote("This browser can't share its location."); return; }
   stopDrive();
   live = true; arrived = false; offRouteFixes = 0; movingKey = "";
-  document.getElementById("nav-live").textContent = "■ Stop GPS";
-  document.getElementById("sim-tag").textContent = "◉ Live GPS · finding you…";
+  document.getElementById("nav-live").textContent = "Stop GPS";
+  document.getElementById("sim-tag").textContent = "Finding you…";
   setFollowing(true);
   keepScreenOn();
   liveWatch = navigator.geolocation.watchPosition(onFix, onFixError,
@@ -235,7 +235,7 @@ function stopLive() {
   live = false;
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
   const btn = document.getElementById("nav-live");
-  if (btn) btn.textContent = "◉ Use GPS";
+  if (btn) btn.textContent = "Use GPS";
 }
 
 async function keepScreenOn() {
@@ -251,10 +251,10 @@ function setNavNote(text) { document.getElementById("nav-sub").textContent = tex
 function onFixError(err) {
   if (err.code === 1) {                     // permission denied: no point retrying
     stopLive();
-    setNavNote("Location is off for this site. Allow it in your browser's settings, or use Simulate.");
-    document.getElementById("sim-tag").textContent = "◉ Location blocked";
+    setNavNote("Location is off for this site. Allow it in your browser's settings, or use Preview.");
+    document.getElementById("sim-tag").textContent = "Location is off";
   } else {
-    document.getElementById("sim-tag").textContent = "◉ Live GPS · waiting for a signal…";
+    document.getElementById("sim-tag").textContent = "Waiting for a GPS signal…";
   }
 }
 
@@ -263,7 +263,7 @@ function onFix(pos) {
   const here = [pos.coords.longitude, pos.coords.latitude];
   const accuracy = pos.coords.accuracy || 0;
   document.getElementById("sim-tag").textContent =
-    `◉ Live GPS · ±${Math.round(accuracy)} m${accuracy > 100 ? " · weak signal" : ""}`;
+    `GPS within ${Math.round(accuracy * 3.28084 / 10) * 10} ft${accuracy > 100 ? ", weak signal" : ""}`;
 
   const line = _driveLine();
   const snap = turf.nearestPointOnLine(line, turf.point(here), { units: "kilometers" });
@@ -304,7 +304,7 @@ function updateLiveEta(km) {
   });
   const mins = Math.max(1, Math.round(secs / 60));
   const at = new Date(Date.now() + secs * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  document.getElementById("trip-eta").textContent = `▶ ${mins} min`;
+  document.getElementById("trip-eta").textContent = `${mins} min`;
   document.getElementById("trip-dist").textContent = ` · ${((routeLineKm - km) / 1.60934).toFixed(1)} mi · ${at}`;
 }
 
@@ -314,7 +314,7 @@ function arrive() {
   showLanes(-1, null);
   document.getElementById("nav-instruction").textContent = `You've arrived at ${tripName || "your destination"}.`;
   setNavNote("");
-  document.getElementById("sim-tag").textContent = "◉ Arrived";
+  document.getElementById("sim-tag").textContent = "Arrived";
   if (travelMode === "drive") drawParkingGeometry();
 }
 

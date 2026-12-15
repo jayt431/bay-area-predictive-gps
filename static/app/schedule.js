@@ -138,7 +138,7 @@ function renderDay() {
     // Calendar trips come back on the next sync, so they are removed in the calendar itself.
     const del = trip.source === "ics" ? "" :
       `<button class="sc-del" title="${trip.days ? "Remove every repeat" : "Remove"}"
-               onclick="deleteScheduled('${trip.id}')">×</button>`;
+               onclick="deleteScheduled('${trip.id}')" aria-label="Delete">${icon("close")}</button>`;
     return `<div class="sc-row">
               <span class="when">${formatTime(time)}</span>
               <span class="nm">${escapeHtml(trip.label)}</span>

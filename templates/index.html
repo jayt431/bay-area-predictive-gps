@@ -2,8 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Bay Area Predictive GPS</title>
+  <meta name="description" content="Plan a Bay Area trip and see what will get in the way before you leave: traffic, games, concerts, transit delays and weather." />
+  <meta property="og:title" content="Bay Area Predictive GPS" />
+  <meta property="og:description" content="See what will get in the way of your trip before you leave." />
+  <meta property="og:image" content="{{ url_for('static', filename='share.jpg', _external=True) }}" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script>
+    // Before anything paints, so a light page never flashes dark.
+    (() => { let t = "auto"; try { t = localStorage.getItem("bapg_theme") || "auto"; } catch {}
+      document.documentElement.dataset.theme = t !== "auto" ? t : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"; })();
+  </script>
   <!-- Installable app: the manifest names it and points at its icons; iOS
        reads its own apple-* tags instead. -->
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -13,31 +24,66 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Bay GPS" />
 
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet" />
   <script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
-  <script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+  <script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
 
   <link rel="stylesheet" href="{{ asset('app.css') }}" />
 </head>
 <body>
-  <div id="map"></div>
+<svg hidden>
+  <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4"/><path d="M17 20V4M13 16l4 4 4-4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v8h14v-8"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M16 3v4M8 3v4M3.5 10h17"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6.5-8 12-8 12s-8-5.500-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9A6 6 0 0 0 6 9c0 6.500-2.500 8-2.500 8h17S18 15.500 18 9"/><path d="M13.700 20.500a2 2 0 0 1-3.400 0"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.1"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16.500v-4l2-5.500h12l2 5.500v4"/><path d="M3.500 12.500h17M4 16.500h16v2.500h-3v-2.500M7 16.500V19H4v-2.500"/></symbol>
+  <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="1.700"/><path d="m9 21 2.500-6L9 12l1.500-5 3 1 1.500 3 3 1M14.500 21l-1.500-5-1.500-1.500M10.500 7 7 9.500V13"/></symbol>
+  <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.500" cy="16.500" r="3.500"/><circle cx="18.500" cy="16.500" r="3.500"/><path d="M5.500 16.500 9 9h6l3.500 7.500M9 9l3 7.500L15 9M7.500 9H10M15 9l-.7-2.500H17"/></symbol>
+  <symbol id="i-transit" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M12 3v8M8.500 14h.1M15.500 14h.1M8 17l-2 4M16 17l2 4"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3.500 8.500v-2h17v2a3.500 3.500 0 0 0 0 7v2h-17v-2a3.500 3.500 0 0 0 0-7z"/><path d="M14.500 7v2M14.500 11v2M14.500 15v2"/></symbol>
+  <symbol id="i-cone" viewBox="0 0 24 24"><path d="M10 3.500h4L18.500 20h-13zM8.300 10h7.400M7 15h10M3 20.500h18"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.500 22 20.500H2z"/><path d="M12 10v4.500M12 17.500v.1"/></symbol>
+  <symbol id="i-sidewalk" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.500" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-drag" viewBox="0 0 24 24"><path d="M9 6h.1M9 12h.1M9 18h.1M15 6h.1M15 12h.1M15 18h.1"/></symbol>
+</svg>
+
+  <div id="map" role="application" aria-label="Map"></div>
+
+  <button id="brand" class="glass" onclick="openAbout()" aria-label="About Bay Area Predictive GPS">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--accent)"/><path d="M4 21c4-9.500 8-9.500 12 0 4-9.500 8-9.500 12 0" fill="none" stroke="var(--on-accent)" stroke-width="2.400" stroke-linecap="round"/><path d="M10 9v14M22 9v14M3 23h26" stroke="var(--on-accent)" stroke-width="2.400" stroke-linecap="round"/></svg><span>Bay Area <b>Predictive GPS</b></span>
+  </button>
 
   <!-- The side panel: where from and where to on top, then either the home
-       view (your next trips, saved and suggested places) or the route. On a
-       phone it is the bottom sheet. -->
-  <div id="side" class="glass">
+       view or the route. On a phone it is the bottom sheet. -->
+  <main id="side" class="glass">
     <div id="search-panel">
       <div class="trip-ends">
         <div class="end-row">
           <span class="end-dot from"></span>
           <div class="search-wrap from-wrap">
-            <input id="from-input" placeholder="Home" autocomplete="off" aria-label="Starting point" />
+            <input id="from-input" autocomplete="off" aria-label="Starting point" />
             <div id="from-sugg"></div>
           </div>
-          <button class="from-btn" id="from-here" title="Start from my current location" aria-label="Start from my current location" onclick="useCurrentLocation()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg></button>
-          <button class="from-btn on" id="from-home" title="Start from home" aria-label="Start from home" onclick="useHome()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path></svg></button>
+          <button class="from-btn" id="from-here" title="Start from my location" aria-label="Start from my location" onclick="useCurrentLocation()"><svg class="i" aria-hidden="true"><use href="#i-locate"></use></svg></button>
+          <button class="from-btn" id="from-home" title="Start from home" aria-label="Start from home" onclick="useHome()" hidden><svg class="i" aria-hidden="true"><use href="#i-home"></use></svg></button>
         </div>
-        <div class="from-note" id="from-note" hidden></div>
+        <div class="from-note" id="from-note" role="status" hidden></div>
         <div class="mono-label add-label" id="dest-label-text">Destination</div>
         <div class="end-row">
           <span class="end-dot to"></span>
@@ -46,141 +92,136 @@
             <div id="suggestions" class="glass"></div>
           </div>
           <button class="cancel-add" onclick="setAddingStop(false)">Cancel</button>
-          <button class="from-btn swap-btn" onclick="swapTrip()" title="Swap start and destination" aria-label="Swap start and destination"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4"></path><path d="M17 20V4M13 16l4 4 4-4"></path></svg></button>
+          <button class="from-btn swap-btn" onclick="swapTrip()" title="Swap start and destination" aria-label="Swap start and destination"><svg class="i" aria-hidden="true"><use href="#i-swap"></use></svg></button>
         </div>
       </div>
     </div>
 
     <div id="side-body">
       <div id="home-view">
-        <div id="today" hidden>
-          <div class="mono-label quick-title">Coming up</div>
+        <section id="welcome" hidden>
+          <h1>Know before you go</h1>
+          <p>Pick a trip and a time. You'll see what's likely to get in the way: traffic, games, concerts, transit delays and rain.</p>
+          <div class="welcome-row">
+            <button class="btn primary" onclick="welcomeLocate()"><svg class="i" aria-hidden="true"><use href="#i-locate"></use></svg>Use my location</button>
+            <button class="btn" onclick="closeWelcome()">Start from downtown</button>
+          </div>
+        </section>
+        <section id="today" hidden>
+          <h2 class="quick-title">Coming up</h2>
           <div id="today-list"></div>
-        </div>
-        <div id="saved-section" style="display:none">
-          <div class="mono-label quick-title">Saved</div>
+        </section>
+        <section id="saved-section" hidden>
+          <h2 class="quick-title">Saved</h2>
           <div class="quick-row" id="saved-row"></div>
-        </div>
-        <div class="mono-label quick-title">Suggested</div>
-        <div class="quick-row" id="quick-row"></div>
+        </section>
+        <section>
+          <h2 class="quick-title">Try a trip</h2>
+          <div class="quick-row" id="quick-row"></div>
+        </section>
+        <section id="crowds" hidden>
+          <h2 class="quick-title">Big crowds coming up</h2>
+          <div id="crowds-list"></div>
+        </section>
       </div>
 
       <div id="route-summary">
         <div class="rs-head">
-          <div class="rs-title">
-            <span class="mono-label rs-label">Route</span>
-            <div class="rs-dest" id="rs-dest">—</div>
-          </div>
+          <h2 class="rs-dest" id="rs-dest"></h2>
           <div class="rs-actions">
-            <button id="star-btn" class="star-btn" onclick="toggleSaveCurrent()" title="Save destination" aria-label="Save destination">
-              <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-              </svg>
-            </button>
-            <button class="star-btn swap-mini" onclick="swapTrip()" title="Swap start and destination" aria-label="Swap start and destination"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4"></path><path d="M17 20V4M13 16l4 4 4-4"></path></svg></button>
-            <button class="rs-close" onclick="clearRoute()" title="Close route" aria-label="Close route">×</button>
+            <button id="star-btn" class="icon-btn" onclick="toggleSaveCurrent()" title="Save destination" aria-label="Save destination" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-star"></use></svg></button>
+            <button class="icon-btn swap-mini" onclick="swapTrip()" title="Swap start and destination" aria-label="Swap start and destination"><svg class="i" aria-hidden="true"><use href="#i-swap"></use></svg></button>
+            <button class="icon-btn" onclick="shareTrip()" title="Share this trip" aria-label="Share this trip"><svg class="i" aria-hidden="true"><use href="#i-share"></use></svg></button>
+            <button class="icon-btn rs-close" onclick="clearRoute()" title="Close route" aria-label="Close route"><svg class="i" aria-hidden="true"><use href="#i-close"></use></svg></button>
           </div>
         </div>
         <div class="rs-stops" id="rs-stops"></div>
-        <div class="mode-tabs" id="mode-tabs"></div>
+        <div class="mode-tabs" id="mode-tabs" role="group" aria-label="Way to travel"></div>
+        <div class="route-error" id="route-error" hidden></div>
+        <div class="rs-facts" id="rs-facts">
+          <div class="rs-stats">
+            <div class="num" id="rs-eta"></div>
+            <div class="rs-side"><div class="rs-when" id="rs-when"></div><div class="rs-dist" id="rs-dist"></div></div>
+          </div>
+        </div>
+        <!-- The forecast: the point of the app, so it sits right above Start. -->
+        <div id="brief" aria-live="polite">
+          <div id="brief-risk" class="brief-risk"></div>
+          <div id="brief-headline" class="brief-headline"></div>
+          <div id="brief-rec" class="brief-rec"></div>
+          <div class="rs-traffic" id="rs-traffic" hidden></div>
+        </div>
+        <button id="start-btn" class="btn primary rs-start" onclick="startTrip()">Start trip</button>
         <div class="time-row">
-          <div class="time-seg" id="time-seg">
+          <div class="time-seg" id="time-seg" role="group" aria-label="When">
             <button data-t="now" class="on" onclick="setTimeMode('now')">Now</button>
             <button data-t="leave" onclick="setTimeMode('leave')">Leave at</button>
             <button data-t="arrive" onclick="setTimeMode('arrive')">Arrive by</button>
           </div>
-          <button class="add-stop" id="add-stop" onclick="startAddStop()">+ Add stop</button>
-          <input type="datetime-local" id="time-input" class="time-input" hidden onchange="onTimeInput()" />
+          <button class="add-stop" id="add-stop" onclick="startAddStop()">Add stop</button>
+          <input type="datetime-local" id="time-input" class="time-input" aria-label="Date and time" hidden onchange="onTimeInput()" />
         </div>
-        <div class="rs-facts">
-          <div class="rs-stats">
-            <div class="rs-stat"><div class="num" id="rs-eta">—</div><div class="cap">ETA</div></div>
-            <div class="rs-stat"><div class="num" id="rs-dist">—</div><div class="cap">Distance</div></div>
-            <div class="rs-stat"><div class="num" id="rs-alerts">—</div><div class="cap">On route</div></div>
-          </div>
-          <div class="rs-when" id="rs-when"></div>
-          <div class="rs-traffic" id="rs-traffic" hidden></div>
-        </div>
-        <!-- The forecast: the point of the app, so it sits right above Start. -->
-        <div id="brief">
-          <div class="brief-top">
-            <span id="brief-risk" class="brief-risk"></span>
-            <span id="brief-src" class="brief-src"></span>
-          </div>
-          <div id="brief-headline" class="brief-headline"></div>
-          <div id="brief-rec" class="brief-rec"></div>
-        </div>
-        <button id="start-btn" class="rs-start" onclick="startTrip()">Start trip</button>
-        <button class="rs-parking" id="rs-parking" hidden onclick="toggleParkingSheet()">Parking near destination</button>
+        <section id="departures" hidden>
+          <h3 id="dep-title"></h3>
+          <div class="dep-bars" id="dep-bars"></div>
+        </section>
         <div id="transit-plan" hidden></div>
-        <div id="parking-panel">
-          <button class="pk-toggle" id="pk-toggle" onclick="toggleParkingOpen()" aria-expanded="false">
-            <span class="mono-label">Parking</span>
-            <span class="pk-sum" id="pk-sum"></span>
-            <span class="chev">▾</span>
+        <section id="parking-panel">
+          <button class="pk-toggle" id="pk-toggle" onclick="toggleParkingOpen()" aria-expanded="false" aria-controls="pk-body">
+            <span class="pk-title">Parking</span><span class="pk-sum" id="pk-sum"></span><svg class="i chev" aria-hidden="true"><use href="#i-chev"></use></svg>
           </button>
           <div id="pk-body" hidden>
             <div id="parking-list"></div>
-            <button class="pp-btn" id="pk-show" onclick="toggleParkingView()">Show on map ▸</button>
+            <button class="conn-btn" id="pk-show" onclick="toggleParkingView()">Show on map</button>
           </div>
-        </div>
+        </section>
       </div>
     </div>
-  </div>
+  </main>
 
   <!-- Trip (active navigation) panel -->
-  <div id="trip-panel" class="glass">
+  <section id="trip-panel" class="glass" aria-label="Navigation">
     <div class="trip-bar">
       <div><span id="trip-eta"></span><span id="trip-dist"></span></div>
-      <button class="pp-btn" onclick="endTrip()">End trip</button>
+      <button class="conn-btn" onclick="endTrip()">End trip</button>
     </div>
     <div class="nav-banner">
-      <div id="nav-instruction" class="nav-instruction"></div>
+      <div id="nav-instruction" class="nav-instruction" aria-live="polite"></div>
       <div id="nav-sub" class="nav-sub"></div>
       <div class="nav-controls">
-        <button id="nav-prev" class="nav-btn" onclick="stepBy(-1)">‹ Prev</button>
-        <button id="nav-next" class="nav-btn" onclick="stepBy(1)">Next ›</button>
-      </div>
-      <div class="nav-controls">
-        <button id="nav-live" class="nav-btn primary" onclick="toggleLive()">◉ Use GPS</button>
-        <button id="nav-drive" class="nav-btn" onclick="toggleDrive()">▶ Simulate</button>
-        <button id="nav-speed" class="nav-btn" onclick="cycleSpeed()" style="flex:0 0 56px">3×</button>
+        <button id="nav-live" class="btn primary" onclick="toggleLive()">Use GPS</button>
+        <button id="nav-drive" class="btn" onclick="toggleDrive()">Preview</button>
+        <button id="nav-speed" class="btn" onclick="cycleSpeed()" aria-label="Preview speed">3×</button>
+        <button id="nav-prev" class="btn" onclick="stepBy(-1)" aria-label="Previous step"><svg class="i" aria-hidden="true"><use href="#i-left"></use></svg></button>
+        <button id="nav-next" class="btn" onclick="stepBy(1)" aria-label="Next step"><svg class="i" aria-hidden="true"><use href="#i-right"></use></svg></button>
       </div>
     </div>
     <div id="trip-body"></div>
-  </div>
-  <div class="sim-tag" id="sim-tag">◉ Simulating drive</div>
+  </section>
+  <div class="sim-tag" id="sim-tag"></div>
   <div id="lane-card" class="glass" aria-live="polite"></div>
-  <button id="recenter-btn" onclick="recenter()">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
-    </svg>Re-center</button>
+  <button id="recenter-btn" class="btn primary" onclick="recenter()"><svg class="i" aria-hidden="true"><use href="#i-locate"></use></svg>Re-center</button>
 
-  <!-- Area feed toggle (View 2) -->
-  <div id="nearby-btn" class="glass" onclick="toggleFeed()">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle>
-    </svg>Nearby
-  </div>
-
-  <div id="sched-btn" class="glass" onclick="toggleSchedule()">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path>
-    </svg>Schedule
-  </div>
+  <nav id="topbar" aria-label="Panels">
+    <button id="sched-btn" class="glass" onclick="toggleSchedule()"><svg class="i" aria-hidden="true"><use href="#i-calendar"></use></svg><span>Schedule</span></button>
+    <button id="nearby-btn" class="glass" onclick="toggleFeed()"><svg class="i" aria-hidden="true"><use href="#i-pin"></use></svg><span>Nearby</span></button>
+    <button id="bell" class="glass" onclick="toggleAlerts()" aria-label="Alerts on this route"><svg class="i" aria-hidden="true"><use href="#i-bell"></use></svg><span id="bell-badge"></span></button>
+  </nav>
 
   <!-- Scheduler panel: a month calendar. Pick a day to see its trips or add one. -->
   <div id="sched-panel" class="glass">
-    <div class="sc-head"><span class="mono-label">Schedule</span></div>
+    <div class="panel-head"><h2>Schedule</h2><button class="icon-btn" onclick="closePanels()" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
 
     <div class="sc-sec" id="sched-lock" hidden>
-      <div class="sc-note">This schedule is private. Enter the passcode to view it.</div>
+      <div class="lock-head"><svg class="i" aria-hidden="true"><use href="#i-lock"></use></svg><div><b>This schedule belongs to the app's owner</b>
+        <div class="sc-note">Trips saved here get a forecast the evening before and a "time to go" reminder. It takes a passcode because it holds someone's real plans. Everything else on the map is open to you.</div></div></div>
       <input id="sched-passcode" class="sc-input" type="password" placeholder="Passcode"
              onkeydown="if(event.key==='Enter')unlockSchedule()" />
       <button class="sc-btn" onclick="unlockSchedule()">Unlock</button>
       <div class="sc-note" id="sched-lock-note"></div>
     </div>
 
+    <div class="sc-warn" id="sched-warn" hidden></div>
     <div id="sched-main">
       <div class="sc-sec">
         <div class="cal-nav">
@@ -228,13 +269,13 @@
       </div>
 
       <div class="sc-sec" id="log-sec" hidden>
-        <span class="mono-label">How did we do?</span>
+        <h3 class="sc-title">How did we do?</h3>
         <div class="log-score" id="log-score"></div>
         <div id="log-list"></div>
       </div>
 
       <div class="sc-sec">
-        <span class="mono-label">Connections</span>
+        <h3 class="sc-title">Connections</h3>
         <div class="conn-row">
           <div>
             <div class="conn-name">Google Calendar</div>
@@ -268,7 +309,7 @@
         </div>
         <div class="sc-note" id="sched-email-note"></div>
 
-        <span class="mono-label" style="display:block;margin-top:14px">This device</span>
+        <h3 class="sc-title">This device</h3>
         <div class="conn-row">
           <div>
             <div class="conn-name">Notifications</div>
@@ -293,38 +334,53 @@
 
   <!-- Area feed panel -->
   <div id="feed-panel" class="glass">
-    <div class="feed-head">
-      <span class="mono-label">Happening nearby</span>
-      <div class="feed-place" id="feed-place">—</div>
-    </div>
+    <div class="panel-head"><div><h2>Happening nearby</h2><div class="feed-place" id="feed-place"></div></div><button class="icon-btn" onclick="closePanels()" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
     <div id="feed-list"></div>
-  </div>
-
-  <!-- Notification bell -->
-  <div id="bell" class="glass" onclick="toggleAlerts()">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-      <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-    </svg>
-    <span id="bell-badge">0</span>
   </div>
 
   <!-- Alert panel -->
   <div id="alert-panel" class="glass">
-    <div class="alert-panel-head">
-      <span class="mono-label">Disruptions on route</span>
-      <span class="mono-label" id="alert-count"></span>
-    </div>
+    <div class="panel-head"><h2>On this route <span id="alert-count"></span></h2><button class="icon-btn" onclick="closePanels()" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
     <div id="alert-list"></div>
-    <div id="alert-credit" class="alert-credit" hidden>Traffic data · 511 SF Bay</div>
+    <div id="alert-credit" class="alert-credit" hidden>Incident data from 511 SF Bay</div>
   </div>
 
-  <script>window.BAPG = { token: {{ mapbox_token|tojson }} };</script>
+  <dialog id="about" aria-labelledby="about-title">
+    <div class="panel-head"><h2 id="about-title">Bay Area Predictive GPS</h2><button class="icon-btn" onclick="document.getElementById('about').close()" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+    <div class="about-body">
+      <p>Most map apps tell you about the traffic you're already in. This one checks the trip you're about to take, or the one you're taking tomorrow, and says what's likely to get in the way.</p>
+      <h3>Appearance</h3>
+      <div class="time-seg">
+        <button data-theme-choice="auto" onclick="setThemeChoice('auto')">Match device</button>
+        <button data-theme-choice="light" onclick="setThemeChoice('light')">Day</button>
+        <button data-theme-choice="dark" onclick="setThemeChoice('dark')">Night</button>
+      </div>
+      <h3>What the ratings mean</h3>
+      <ul class="about-risks">
+        <li><span class="brief-risk none">No risk</span>Nothing is expected to slow you down.</li>
+        <li><span class="brief-risk low">Low risk</span>Expect some traffic, rain or a crowd nearby. Allow a little longer.</li>
+        <li><span class="brief-risk medium">Medium risk</span>Much slower than usual, or a connection you may miss.</li>
+        <li><span class="brief-risk high">High risk</span>A crash, a closure or a big event right on your route.</li>
+      </ul>
+      <p>Future traffic is a forecast from typical days. No app can foresee tomorrow's crash, so check again before you leave.</p>
+      <h3>Your location</h3>
+      <p>It's used to plan your trip and isn't saved by this app. To work out a route, your start and destination go to Mapbox and to this app's server. Places you save stay in this browser.</p>
+      <h3>Where the data comes from</h3>
+      <p>Maps, routes and traffic from Mapbox. Timetables, transit delays and incidents from 511 SF Bay. Events from Ticketmaster and MLB. Weather from OpenWeather. Meters and street reports from DataSF, for San Francisco only.</p>
+      <p><a href="https://github.com/jayt431/bay-area-predictive-gps" target="_blank" rel="noopener">How it was built</a>, by Jaret Lee.</p>
+    </div>
+  </dialog>
+  <div id="toast" role="status"></div>
+
+  <script>window.BAPG = { token: {{ mapbox_token|tojson }}, home: {{ home|tojson }} };</script>
+  <script src="{{ asset('theme.js') }}"></script>
   <script src="{{ asset('map.js') }}"></script>
   <script src="{{ asset('search.js') }}"></script>
   <script src="{{ asset('places.js') }}"></script>
+  <script src="{{ asset('home.js') }}"></script>
   <script src="{{ asset('trip.js') }}"></script>
   <script src="{{ asset('forecast.js') }}"></script>
+  <script src="{{ asset('departures.js') }}"></script>
   <script src="{{ asset('navigate.js') }}"></script>
   <script src="{{ asset('parking.js') }}"></script>
   <script src="{{ asset('panels.js') }}"></script>

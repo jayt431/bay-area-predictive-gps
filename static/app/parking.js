@@ -42,55 +42,6 @@ function drawParkingGeometry() {
   }))]);
 }
 
-// Recolor Mapbox's dark base into the LEMMINO look: near-black land,
-// white building outlines, dark thin roads, minimal labels. Roads and
-// buildings stay *rendered* (just restyled) — the parking/garage detection
-// reads their geometry, so they must never be hidden. Only labels/POIs hide.
-function applyLemminoStyle() {
-  const layers = (map.getStyle().layers) || [];
-  layers.forEach(l => {
-    const id = l.id;
-    try {
-      if (l.type === "symbol") {
-        // Keep road/street name labels (useful for nav) but dim them; hide the rest.
-        const keep = /road|street|highway|motorway|shield/i.test(id);
-        map.setLayoutProperty(id, "visibility", keep ? "visible" : "none");
-        if (keep) {
-          map.setPaintProperty(id, "text-color", "#5c5c66");
-          map.setPaintProperty(id, "text-halo-color", "#000000");
-          map.setPaintProperty(id, "text-halo-width", 1.2);
-        }
-      } else if (l.type === "background") {
-        map.setPaintProperty(id, "background-color", "#08080A");
-      } else if (l.type === "fill") {
-        if (/water/i.test(id)) map.setPaintProperty(id, "fill-color", "#0c1016");
-        else if (/building/i.test(id)) map.setPaintProperty(id, "fill-color", "#101014");
-        else map.setPaintProperty(id, "fill-color", "#0A0A0B");   // land / landuse
-      } else if (l.type === "fill-extrusion") {
-        map.setPaintProperty(id, "fill-extrusion-color", "#101014");
-      } else if (l.type === "line" && /road|street|bridge|tunnel|motorway/i.test(id)) {
-        map.setPaintProperty(id, "line-color", "#26262c");
-      }
-    } catch (e) { /* property not on this layer — ignore */ }
-  });
-
-  // The signature: thin white building outlines over the near-black base.
-  const src = vectorSourceId();
-  if (src && !map.getLayer("lemmino-building-outline")) {
-    try {
-      map.addLayer({
-        id: "lemmino-building-outline", type: "line",
-        source: src, "source-layer": "building",
-        paint: {
-          "line-color": "#c9c9d2",
-          "line-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.25, 16, 0.55],
-          "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.3, 17, 1.0],
-        },
-      });
-    } catch (e) { /* source-layer name differs — skip outlines */ }
-  }
-}
-
 function vectorSourceId() {
   const s = map.getStyle().sources;
   for (const id in s) { if (s[id].type === "vector" && String(s[id].url || "").includes("mapbox")) return id; }

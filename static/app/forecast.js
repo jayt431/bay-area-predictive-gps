@@ -1,11 +1,9 @@
 // ---- AI trip brief (planning view) ----
-async function loadBrief(name, route, onRoute, destLon, destLat) {
+async function loadBrief(name, route, onRoute, destLon, destLat, mine) {
   const brief = document.getElementById("brief");
-  brief.className = "open";
-  document.getElementById("brief-risk").className = "brief-risk";
+  brief.className = "open waiting";
   document.getElementById("brief-risk").textContent = "";
-  document.getElementById("brief-src").textContent = "";
-  document.getElementById("brief-headline").innerHTML = '<span class="brief-loading">Analyzing route…</span>';
+  document.getElementById("brief-headline").textContent = "Checking events, weather and delays…";
   document.getElementById("brief-rec").textContent = "";
 
   const context = {
@@ -32,21 +30,25 @@ async function loadBrief(name, route, onRoute, destLon, destLat) {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(context),
     });
+    if (!res.ok) throw new Error(res.status);
     const data = await res.json();
-    renderBrief(data.alert, data.source);
+    if (mine === showSeq) renderBrief(data.alert);
   } catch {
-    brief.classList.remove("open");
+    // Say so: a forecast that silently vanished once hid a crash for weeks.
+    if (mine !== showSeq) return;
+    brief.className = "open";
+    document.getElementById("brief-headline").textContent = "The forecast isn't available right now.";
+    document.getElementById("brief-rec").textContent = "The route and times above are still good.";
   }
 }
 
-function renderBrief(a, source) {
+function renderBrief(a) {
   if (!a) return;
   const risk = RISK_WORD[(a.risk || "none").toLowerCase()] ? (a.risk || "none").toLowerCase() : "none";
   document.getElementById("brief").className = "open " + risk;      // colours the block
   const rEl = document.getElementById("brief-risk");
   rEl.className = "brief-risk " + risk;
-  rEl.textContent = RISK_WORD[risk];
-  document.getElementById("brief-src").textContent = source === "ai" ? "AI brief" : "";
+  rEl.innerHTML = `${icon(risk === "none" ? "check" : risk === "high" ? "alert" : "info")}${RISK_WORD[risk]}`;
   document.getElementById("brief-headline").textContent = a.headline || "";
   // "No action needed" under "Clear drive" says nothing; only real advice shows.
   const rec = (a.recommendation || "").trim();
@@ -71,8 +73,6 @@ function clearParking(lon, lat) {
   ["pstreets", "pbuildings", "pmeters"].forEach(id => map.getSource(id).setData(emptyFC()));
   parkingShown = false;
   document.getElementById("parking-panel").classList.remove("open");
-  document.getElementById("rs-parking").hidden = true;
-  document.body.classList.remove("show-parking");
 }
 
 // Garages and lots near the destination, by name, nearest first (Mapbox
@@ -148,7 +148,7 @@ function setParkingBtn() {
   if (!btn) return;
   const usable = currentZones.length > 0;
   btn.disabled = !usable;
-  btn.textContent = usable ? "Show on map ▸" : "No map data";
+  btn.textContent = usable ? "Show on map" : "No map data";
 }
 
 function toggleParkingView() {
@@ -156,13 +156,13 @@ function toggleParkingView() {
   if (!currentZones.length) return;
   if (!parkingShown) {
     showParkingGeometry();
-    btn.textContent = "‹ Back to route";
+    btn.textContent = "Back to route";
     parkingShown = true;
   } else {
     fitRoute();
     map.getSource("pstreets").setData(emptyFC());
     map.getSource("pbuildings").setData(emptyFC());
-      btn.textContent = "Show on map ▸";
+      btn.textContent = "Show on map";
     parkingShown = false;
   }
 }
