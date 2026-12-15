@@ -24,8 +24,8 @@
     "agency": "Capitol Corridor",
     "start": "20261026",
     "end": "20270103",
-    "version": "20261027",
-    "generated": "10/27/2026 1:07:41 AM"
+    "version": "20261214",
+    "generated": "12/14/2026 6:13:39 PM"
   },
   "BA": {
     "agency": "BART",
@@ -92,10 +92,10 @@
   },
   "GF": {
     "agency": "Golden Gate Ferry",
-    "start": "20260614",
-    "end": "20261212",
-    "version": "20260908",
-    "generated": "9/8/2026 10:35:11 AM"
+    "start": "20260913",
+    "end": "20270109",
+    "version": "20261214",
+    "generated": "12/14/2026 6:49:48 PM"
   },
   "GG": {
     "agency": "Golden Gate Transit",
@@ -143,8 +143,8 @@
     "agency": "Petaluma Transit",
     "start": "20260810",
     "end": "20991231",
-    "version": "20261116",
-    "generated": "11/16/2026 8:54:44 AM"
+    "version": "20261214",
+    "generated": "12/14/2026 6:55:08 PM"
   },
   "PG": {
     "agency": "PresidiGo",
@@ -171,8 +171,8 @@
     "agency": "SF Bay Ferry",
     "start": "20261102",
     "end": "20270228",
-    "version": "20261202",
-    "generated": "12/2/2026 11:44:31 AM"
+    "version": "20261214",
+    "generated": "12/14/2026 6:58:00 PM"
   },
   "SC": {
     "agency": "VTA",
