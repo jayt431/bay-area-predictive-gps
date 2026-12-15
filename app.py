@@ -15,6 +15,7 @@ alert. Without it, returns the raw tool data so the app is always demoable.
 from __future__ import annotations
 
 import copy
+import hashlib
 import hmac
 import json
 import os
@@ -55,6 +56,29 @@ def _open_db_scope():
 @app.teardown_request
 def _close_db_scope(exc=None):
     store.end_scope()
+
+
+_asset_versions: dict[str, tuple[float, str]] = {}
+
+
+@app.template_global()
+def asset(name: str) -> str:
+    """URL of a file in static/app, stamped with a hash of its contents. The
+    file can then be cached for a year: a changed file has a new address, so a
+    phone never runs last week's script against today's page."""
+    path = os.path.join(app.static_folder, "app", name)
+    changed = os.path.getmtime(path)
+    if _asset_versions.get(name, (None,))[0] != changed:
+        with open(path, "rb") as f:
+            _asset_versions[name] = (changed, hashlib.sha1(f.read()).hexdigest()[:10])
+    return f"/static/app/{name}?v={_asset_versions[name][1]}"
+
+
+@app.after_request
+def cache_stamped_assets(resp):
+    if request.path.startswith("/static/app/") and request.args.get("v") and resp.status_code == 200:
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return resp
 
 
 @app.route("/")

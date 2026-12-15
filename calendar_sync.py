@@ -76,7 +76,7 @@ def _unfold(text: str) -> list[str]:
 
 def _unescape(value: str) -> str:
     return (value.replace("\\n", " ").replace("\\,", ",")
-                 .replace("\;", ";").replace("\\\\", "\\")).strip()
+                 .replace("\\;", ";").replace("\\\\", "\\")).strip()
 
 
 def _parse_dt(params: str, value: str) -> tuple[datetime | None, bool]:
