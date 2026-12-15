@@ -25,6 +25,7 @@ import events
 import mock_data
 import places
 import realtime
+import scheduler
 import transit
 
 _DIRECTIONS_URL = "https://api.mapbox.com/directions/v5/mapbox/{}/{},{};{},{}"
@@ -139,7 +140,10 @@ def route(origin: tuple[float, float], destination: tuple[float, float],
         params = {"access_token": token, "geometries": "geojson", "overview": "full", "steps": "true",
                   # No ferries: the Transit mode handles them, with their timetables.
                   "exclude": "ferry"}
-        if depart_at and depart_at > datetime.now():
+        # Pacific time, not the machine's: Render runs on UTC, where a drive
+        # within the next eight hours looked already past and silently got
+        # current traffic instead of a forecast.
+        if depart_at and depart_at > scheduler.local_now():
             params["depart_at"] = depart_at.strftime("%Y-%m-%dT%H:%M")   # local time at origin
         try:
             resp = requests.get(_DIRECTIONS_URL.format(PROFILES[mode], origin[0], origin[1],
@@ -165,12 +169,19 @@ def route(origin: tuple[float, float], destination: tuple[float, float],
     if not best:
         return None
     typical = best.get("duration_typical")
+    # The same drive on empty roads (3 AM tomorrow). "3 min slower than usual"
+    # at 8 AM hides that "usual" already holds 20 minutes of rush hour.
+    empty = None
+    if mode == "drive":
+        tomorrow = scheduler.local_now() + timedelta(days=1)
+        empty = directions(tomorrow.replace(hour=3, minute=0, second=0, microsecond=0))
     leave = arrival - timedelta(seconds=best["duration"]) if arrival else None
     return {
         # How this drive compares with usual traffic at that hour, in minutes
         # (positive = slower than usual). Driving only; None otherwise.
         "typical_min": round(typical / 60) if typical else None,
         "traffic_delta_min": round((best["duration"] - typical) / 60) if typical else None,
+        "traffic_min": max(0, round((best["duration"] - empty["duration"]) / 60)) if empty else None,
         "leave_by": leave.isoformat(timespec="minutes") if leave else None,
         "leave_by_text": leave.strftime("%I:%M %p").lstrip("0") if leave else None,
         "coords": [(c[0], c[1]) for c in best["geometry"]["coordinates"]],
@@ -280,6 +291,7 @@ def build_context(trip: dict) -> dict | None:
         "transit": transit_summary(drawn.get("transit")),
         "traffic_delta_min": drawn.get("traffic_delta_min"),
         "typical_min": drawn.get("typical_min"),
+        "traffic_min": drawn.get("traffic_min"),
         "leave_by_text": drawn.get("leave_by_text"),
         "leave_by": drawn.get("leave_by"),
         "live_delay_min": live_delay_min(drawn.get("transit")),
@@ -300,6 +312,10 @@ def traffic_phrase(ctx: dict) -> str | None:
     delta = ctx.get("traffic_delta_min")
     if delta is None:
         return None
+    if (ctx.get("traffic_min") or 0) >= 5:
+        versus = (f"{delta} min worse than usual" if delta >= 3 else
+                  f"{-delta} min lighter than usual" if delta <= -3 else "normal for that time")
+        return f"about {ctx['traffic_min']} min of it traffic ({versus})"
     if delta >= 3:
         return f"{delta} min slower than usual"
     if delta <= -3:

@@ -220,7 +220,9 @@
     .rs-stat .num small { font-size: var(--t-sm); color: var(--muted); font-weight: 400; }
     .rs-stat .cap { font-size: var(--t-xs); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
     .rs-stat .num.warn { color: var(--yellow); }
-    .time-row { display: flex; align-items: center; gap: 6px; margin: -4px 0 12px; flex-wrap: wrap; }
+    .time-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .time-row .add-stop { margin-left: auto; }
+    .time-row .time-input { order: 3; flex-basis: 100%; }
     .time-seg { display: flex; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
     .time-seg button { background: none; border: none; color: var(--muted); font-family: var(--sans);
       font-size: var(--t-xs); padding: 5px 9px; cursor: pointer; }
@@ -426,7 +428,19 @@
     /* ---- Parking: a section of the route, for drives ---- */
     #parking-panel { display: none; padding-top: 12px; border-top: 1px solid var(--hair); }
     #parking-panel.open { display: block; }
-    .pp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 4px; }
+    /* Collapsed to one line until asked for: it matters at the end of the drive. */
+    .pk-toggle { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: none;
+      color: var(--ink); cursor: pointer; padding: 0; font-family: var(--sans); text-align: left; }
+    .pk-sum { flex: 1; min-width: 0; font-size: var(--t-sm); color: var(--muted); overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap; }
+    .pk-toggle .chev { color: var(--muted); transition: transform 0.2s; }
+    .pk-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+    #pk-body { padding-top: 6px; }
+    #pk-body .pp-btn { margin-top: 10px; }
+    .pk-row .nm { min-width: 0; }
+    .pk-event { margin: 6px 0 2px; padding: 8px 10px; border-radius: var(--r-md); background: rgba(255,176,32,0.10);
+      font-size: var(--t-sm); line-height: 1.4; color: var(--ink); }
+    .pk-foot { font-size: var(--t-xs); color: var(--muted); line-height: 1.45; margin-top: 8px; }
     .rs-parking { display: none !important; }
     .pp-btn { background: none; border: 1px solid var(--line); color: var(--accent); font-family: var(--mono);
       font-size: var(--t-xs); letter-spacing: 0.08em; text-transform: uppercase; padding: 5px 8px; border-radius: var(--r-sm); cursor: pointer; }
@@ -451,7 +465,10 @@
     .pk-dot.garage  { background: var(--garage); }
     .pk-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 0 6px 16px; }
     .pk-row .nm { font-size: var(--t-md); color: var(--ink); }
-    .pk-row .ct { font-size: var(--t-xs); color: var(--muted); font-family: var(--mono); white-space: nowrap; }
+    .pk-row .ct { font-size: var(--t-xs); color: var(--muted); text-align: right; line-height: 1.4; }
+    .pk-row .nm { flex: 0 0 auto; max-width: 60%; }
+    .pk-row .ct.free { color: var(--green); }
+    .pk-row .ct.no { color: var(--red-soft); }
 
     /* ---- Trip mode (committed route) ---- */
     .rs-start { width: 100%; padding: 12px; border: none; border-radius: var(--r-md);
@@ -658,6 +675,7 @@
             <button data-t="leave" onclick="setTimeMode('leave')">Leave at</button>
             <button data-t="arrive" onclick="setTimeMode('arrive')">Arrive by</button>
           </div>
+          <button class="add-stop" id="add-stop" onclick="startAddStop()">+ Add stop</button>
           <input type="datetime-local" id="time-input" class="time-input" hidden onchange="onTimeInput()" />
         </div>
         <div class="rs-facts">
@@ -682,11 +700,15 @@
         <button class="rs-parking" id="rs-parking" hidden onclick="toggleParkingSheet()">Parking near destination</button>
         <div id="transit-plan" hidden></div>
         <div id="parking-panel">
-          <div class="pp-head">
-            <span class="mono-label">Parking near destination</span>
+          <button class="pk-toggle" id="pk-toggle" onclick="toggleParkingOpen()" aria-expanded="false">
+            <span class="mono-label">Parking</span>
+            <span class="pk-sum" id="pk-sum"></span>
+            <span class="chev">▾</span>
+          </button>
+          <div id="pk-body" hidden>
+            <div id="parking-list"></div>
             <button class="pp-btn" id="pk-show" onclick="toggleParkingView()">Show on map ▸</button>
           </div>
-          <div id="parking-list"></div>
         </div>
       </div>
     </div>
@@ -1632,8 +1654,8 @@
           <span class="stop-time">${times[i] ? whenText(times[i]) : ""}</span>
           <button class="stop-x" onclick="removeStop(${i})" title="Remove stop" aria-label="Remove stop">×</button>
         </div>`).join("") : "";
-      const add = stops.length < MAX_STOPS ? `<button class="add-stop" onclick="startAddStop()">+ Add stop</button>` : "";
-      box.innerHTML = rows + add;
+      box.innerHTML = rows;
+      document.getElementById("add-stop").hidden = stops.length >= MAX_STOPS;
       wireStopDrag(box);
     }
 
@@ -1781,6 +1803,14 @@
         if ((r.legs || []).some(l => (l.steps || []).some(s => s.mode === "ferry"))) {
           needsFerry.add(profile);
           return null;
+        }
+        // The same drive on empty roads (3 AM tomorrow), to say how much of
+        // the time is traffic. "3 min slower than usual" at 8 AM hid that
+        // "usual" already had 20 minutes of rush hour in it.
+        if (profile === "driving-traffic") {
+          const quiet = new Date(); quiet.setDate(quiet.getDate() + 1); quiet.setHours(3, 0, 0, 0);
+          const empty = await get(quiet).catch(() => null);
+          if (empty) r.freeFlow = empty.duration;
         }
         if (timeMode === "arrive" && t) { r.arriveAt = t; r.leaveAt = new Date(t - r.duration * 1000); }
         else { r.leaveAt = t || new Date(); r.arriveAt = new Date(r.leaveAt.getTime() + r.duration * 1000); }
@@ -2104,7 +2134,9 @@
       const leave = route.leaveAt || new Date();
       const arrive = route.arriveAt || new Date(leave.getTime() + route.duration * 1000);
       const eventLines = route.transit ? [turf.lineString(route.geometry.coordinates)] : lines;
+      parkingEvent = null;
       (await fetchEvents(leave, arrive)).forEach(e => {
+        if (turf.distance(turf.point([lon, lat]), turf.point([e.lon, e.lat]), { units: "kilometers" }) <= 1) parkingEvent = e.name;
         const km = kmToRoute(e.lon, e.lat, eventLines);
         const severity = km <= (e.major ? 1.0 : NEAR_RED) ? "red" : km <= (e.major ? 3.0 : NEAR_YELLOW) ? "yellow" : null;
         if (!severity) return;
@@ -2133,7 +2165,7 @@
       updateBell(onRoute);
       renderAlertList(onRoute);
       // Parking only matters to a driver.
-      if (travelMode === "drive") await loadParking(lon, lat);
+      if (travelMode === "drive") await loadParking(lon, lat, route);
       else clearParking(lon, lat);
 
       tripRoute = route; tripDisruptions = onRoute; tripName = name;
@@ -2154,6 +2186,8 @@
         destination: stops.length > 1 ? `${name} (via ${stops.slice(0, -1).map(st => st.name).join(", ")})` : name,
         mode: travelMode,
         traffic_delta_min: trafficDelta(route),
+        traffic_min: travelMode === "drive" && route.freeFlow != null
+          ? Math.max(0, Math.round((route.duration - route.freeFlow) / 60)) : null,
         depart_at: timeMode !== "now" && route.leaveAt ? localIso(route.leaveAt) : null,
         leave_by_text: timeMode === "arrive" && travelMode !== "transit" && route.leaveAt
           ? route.leaveAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null,
@@ -2212,10 +2246,42 @@
       document.body.classList.remove("show-parking");
     }
 
-    async function loadParking(lon, lat) {
+    // Garages and lots near the destination, by name, nearest first (Mapbox
+    // Search Box category search — the same places the map shows). Bike
+    // valets and unnamed pins are left out.
+    let parkingGarages = [], parkingWhen = null, parkingEvent = null;
+    async function fetchGarages(lon, lat) {
+      try {
+        const url = `https://api.mapbox.com/search/searchbox/v1/category/parking?proximity=${lon},${lat}&limit=10&access_token=${TOKEN}`;
+        const feats = (await (await fetch(url)).json()).features || [];
+        const here = turf.point([lon, lat]);
+        return feats.map(f => ({
+          name: f.properties.name || "",
+          address: f.properties.address || "",
+          m: turf.distance(here, turf.point(f.geometry.coordinates), { units: "kilometers" }) * 1000,
+        })).filter(g => /garage|parking|\blot\b|structure/i.test(g.name) && !/bicycle|bike|valet|motorcycle/i.test(g.name) && g.m <= 900)
+          .sort((a, b) => a.m - b.m).slice(0, 4);
+      } catch { return []; }
+    }
+
+    function toggleParkingOpen() {
+      const btn = document.getElementById("pk-toggle"), body = document.getElementById("pk-body");
+      const open = btn.getAttribute("aria-expanded") !== "true";
+      btn.setAttribute("aria-expanded", open);
+      body.hidden = !open;
+    }
+
+    async function loadParking(lon, lat, route) {
       let data;
       try {
-        data = await (await fetch(`/api/meters?lat=${lat}&lon=${lon}`)).json();
+        // Meter rules are for when you get there, not for now.
+        const at = route && route.arriveAt ? `&at=${localIso(route.arriveAt)}` : "";
+        const [meters, garages] = await Promise.all([
+          fetch(`/api/meters?lat=${lat}&lon=${lon}${at}`).then(r => r.json()),
+          fetchGarages(lon, lat),
+        ]);
+        data = meters; parkingGarages = garages;
+        parkingWhen = route && route.arriveAt ? route.arriveAt : new Date();
       } catch (e) {
         data = { error: String(e), streets: [] };
       }
@@ -2225,7 +2291,7 @@
       parkingError = data.error || null;
       currentZones = (data.streets || []).map(s => ({
         name: s.street, lat: s.lat, lon: s.lon,
-        note: s.note, type: "street", count: s.count, meters: s.meters || [],
+        note: s.note, type: "street", count: s.count, rules: s.rules || null, meters: s.meters || [],
       }));
       currentDestPt = [lon, lat];
 
@@ -2909,31 +2975,46 @@
 
     function renderParkingPanel(zones) {
       document.getElementById("parking-panel").classList.add("open");
-      document.getElementById("rs-parking").hidden = false;     // phones open it from the route card
-      const list = document.getElementById("parking-list");
-      const streets = zones.filter(z => z.type !== "garage").slice(0, 5);
-      const garages = zones.filter(z => z.type === "garage").slice(0, 4);
+      const list = document.getElementById("parking-list"), sum = document.getElementById("pk-sum");
+      // Streets whose rules are known; "Metered" alone tells a driver nothing.
+      const known = zones.filter(z => z.type !== "garage" && z.rules);
+      const streets = (known.length ? known : zones.filter(z => z.type !== "garage")).slice(0, 4);
+      // Garages by name from the search, plus any the map itself shows once zoomed in.
+      const garages = parkingGarages.slice();
+      zones.filter(z => z.type === "garage").forEach(z => {
+        if (!garages.some(g => g.name.toLowerCase() === (z.name || "").toLowerCase())) garages.push({ name: z.name, m: null });
+      });
       if (!streets.length && !garages.length) {
         // Two very different empty states: the feed failed, or the feed is fine
-        // and this place genuinely has no metered parking.
+        // and this place genuinely has no parking data.
+        sum.textContent = parkingError ? "unavailable right now" : "no data for this area";
         list.innerHTML = parkingError
-          ? '<div class="alert-empty">Parking data unavailable right now.</div>'
-          : '<div class="alert-empty">No metered parking here.<br><span style="opacity:0.7">SFMTA meters cover San Francisco streets only.</span></div>';
+          ? '<div class="pk-foot">Parking data is unavailable right now.</div>'
+          : '<div class="pk-foot">No garages or metered streets found here. Street data covers San Francisco only.</div>';
         return;
       }
+      sum.textContent = [garages.length ? `${garages.length} garage${garages.length === 1 ? "" : "s"}` : "",
+                         streets.length ? "street parking" : ""].filter(Boolean).join(" · ");
+      const walk = m => m == null ? "" : `${Math.max(1, Math.round(m * 1.3 / 80))} min walk`;
       let html = "";
+      // A game or concert at the destination is when street parking runs out.
+      if (parkingEvent) html += `<div class="pk-event"><b>${escapeHtml(parkingEvent)}</b> around when you arrive.
+        Street parking fills early; a garage is the safer bet.</div>`;
+      if (garages.length) {
+        html += `<div class="pk-sec"><span class="pk-dot garage"></span><span class="mono-label">Garages and lots</span></div>`;
+        html += garages.map(g => `
+          <div class="pk-row"><span class="nm">${escapeHtml(g.name)}</span><span class="ct">${walk(g.m)}</span></div>`).join("");
+      }
       if (streets.length) {
-        html += `<div class="pk-sec"><span class="pk-dot metered"></span><span class="mono-label">Metered streets</span></div>`;
+        const when = parkingWhen ? whenText(parkingWhen) : "now";
+        html += `<div class="pk-sec"><span class="pk-dot metered"></span><span class="mono-label">Street meters · ${escapeHtml(when)}</span></div>`;
         html += streets.map(z => `
           <div class="pk-row">
-            <span class="nm">${z.name}</span>
-            <span class="ct">${z.count || "—"} spaces</span>
+            <span class="nm">${escapeHtml(z.name)}</span>
+            <span class="ct${!z.rules || z.rules.paid ? "" : z.rules.blocked ? " no" : " free"}">${
+              z.rules ? escapeHtml(z.rules.text) + (z.rules.varies ? " · some spaces differ" : "") : "Metered"}</span>
           </div>`).join("");
-      }
-      if (garages.length) {
-        html += `<div class="pk-sec"><span class="pk-dot garage"></span><span class="mono-label">Garages</span></div>`;
-        html += garages.map(z => `
-          <div class="pk-row"><span class="nm">${z.name}</span><span class="ct">garage</span></div>`).join("");
+        html += `<div class="pk-foot">From SFMTA's meter rules; check the sign. How full a street gets isn't published, so it isn't guessed.</div>`;
       }
       list.innerHTML = html;
     }
@@ -2949,10 +3030,17 @@
       const delta = trafficDelta(route);
       if (delta == null) { el.hidden = true; return; }
       el.hidden = false;
-      const at = timeMode === "now" ? "right now" : "at that time";
-      if (delta >= 3) { el.className = "rs-traffic " + (delta >= 10 ? "bad" : "slow"); el.textContent = `▲ ${delta} min slower than usual ${at}`; }
-      else if (delta <= -3) { el.className = "rs-traffic fast"; el.textContent = `▼ ${-delta} min faster than usual ${at}`; }
-      else { el.className = "rs-traffic"; el.textContent = "Traffic about usual for this time"; }
+      // First how much traffic is in this time at all (against empty roads),
+      // then how that compares with a normal day at this hour.
+      const inTraffic = route.freeFlow != null ? Math.round((route.duration - route.freeFlow) / 60) : null;
+      const versus = delta >= 3 ? `${delta} min worse than usual` : delta <= -3 ? `${-delta} min lighter than usual` : "normal";
+      const hour = timeMode === "now" ? "for this time" : "for that time";
+      el.className = "rs-traffic" + (delta >= 10 ? " bad" : delta >= 3 ? " slow" : delta <= -3 ? " fast" : "");
+      el.textContent = inTraffic == null
+        ? (delta >= 3 || delta <= -3 ? `Traffic is ${versus} ${hour}` : `Traffic is normal ${hour}`)
+        : inTraffic >= 12 ? `Traffic is ${versus} ${hour}`       // the forecast below gives the minutes
+        : inTraffic >= 5 ? `Includes about ${inTraffic} min of traffic, ${versus} ${hour}`
+        : delta >= 3 ? `Light traffic, but ${versus} ${hour}` : "Roads are clear";
     }
 
     function updateSummary(name, route, onRoute) {
@@ -3008,7 +3096,7 @@
 
       let html = urgent.length
         ? urgent.map(row).join("")
-        : '<div class="alert-empty">Nothing on this route should slow you down.</div>';
+        : '<div class="alert-empty">No crashes, closures or big events on this route.</div>';
 
       if (minor.length) {
         html += `<div class="alert-more" onclick="toggleMinor(event)">

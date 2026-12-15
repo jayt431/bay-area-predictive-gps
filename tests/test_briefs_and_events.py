@@ -100,6 +100,61 @@ def test_a_service_notice_alone_is_not_a_risk():
     assert notice["risk"] == "none" and "Parade" in notice["why"]
 
 
+def test_meter_rules_at_the_time_you_arrive():
+    import mock_data
+    day = [{"starttime": "0:00", "endtime": "4:30", "scheduletype": "FREE"},
+           {"starttime": "4:30", "endtime": "9:00", "scheduletype": "PRE", "timelimitminutes": "240"},
+           {"starttime": "9:00", "endtime": "18:00", "scheduletype": "OP", "timelimitminutes": "240"},
+           {"starttime": "18:00", "endtime": "22:00", "scheduletype": "OP", "timelimitminutes": "240"},
+           {"starttime": "22:00", "endtime": "24:00", "scheduletype": "FREE"}]
+    text = lambda sched, h: mock_data.meter_rule_at(sched, datetime(2026, 11, 17, h))["text"]
+    assert text(day, 19) == text(day, 10) == "Paid until 10 PM · 4 h limit"
+    assert text(day, 7) == "Free now · meters start at 9 AM"
+    assert text(day, 23) == "Free for the rest of the day"
+    assert text([{"starttime": "0:00", "endtime": "24:00", "scheduletype": "FREE"}], 13) == "Free all day"
+
+
+def test_tow_away_hours_are_never_called_free():
+    # Mission St downtown: the 3-6 PM tow-away lane isn't paid parking, and
+    # treating "not paid" as "free" would have sent a car into it.
+    import mock_data
+    day = [{"starttime": "0:00", "endtime": "7:00", "scheduletype": "FREE"},
+           {"starttime": "7:00", "endtime": "15:00", "scheduletype": "OP", "timelimitminutes": "120"},
+           {"starttime": "15:00", "endtime": "18:00", "scheduletype": "TOW"},
+           {"starttime": "18:00", "endtime": "24:00", "scheduletype": "FREE"}]
+    rule = lambda h: mock_data.meter_rule_at(day, datetime(2026, 11, 17, h))
+    assert rule(16) == {"paid": False, "blocked": True, "text": "No parking until 6 PM (tow-away)"}
+    assert rule(9)["text"] == "Paid · 2 h limit · tow-away from 3 PM"
+
+
+def test_an_ordinary_rush_hour_is_still_traffic():
+    # 8:30 into the city: 44 min, 24 of it traffic, 4 worse than usual. The
+    # app said "clear drive, 3 min slower" because the jam was the normal one.
+    b = brief(mode="drive", eta_min=44, traffic_delta_min=4, traffic_min=24)
+    assert b["risk"] == "low"
+    assert b["headline"] == "Expect traffic to the Ferry Building: allow 44 min, about 24 of it traffic."
+    assert alerts.traffic_phrase({"traffic_delta_min": 4, "traffic_min": 24}) == "about 24 min of it traffic (4 min worse than usual)"
+    # The same drive at 1 AM stays clear.
+    assert brief(mode="drive", eta_min=20, traffic_delta_min=0, traffic_min=0)["headline"].startswith("Clear drive")
+
+
+def test_future_drives_are_forecast_on_a_utc_server():
+    # Render's clock is UTC: at 10 AM Pacific it reads 6 PM, so a 1 PM drive
+    # looked past and was priced with current traffic.
+    asked = []
+
+    def get(url, params=None, timeout=None):
+        asked.append(params.get("depart_at"))
+        route = {"duration": 1800, "duration_typical": 1800, "distance": 9000,
+                 "geometry": {"coordinates": [[-122.4, 37.78], [-122.39, 37.79]]}, "legs": []}
+        return mock.Mock(json=lambda: {"routes": [route]}, raise_for_status=lambda: None)
+
+    now = datetime(2020, 1, 6, 10, 0)          # long past by any machine's own clock
+    with mock.patch("scheduler.local_now", return_value=now), mock.patch("alerts.requests.get", side_effect=get):
+        alerts.route((-122.4, 37.78), (-122.39, 37.79), token="t", arrive_by="2020-01-06T13:00")
+    assert asked == ["2020-01-06T12:30", "2020-01-06T12:30", "2020-01-07T03:00"]
+
+
 def test_traffic_phrase():
     assert alerts.traffic_phrase({"traffic_delta_min": 7}) == "7 min slower than usual"
     assert alerts.traffic_phrase({"traffic_delta_min": 1}) == "about usual for that time"

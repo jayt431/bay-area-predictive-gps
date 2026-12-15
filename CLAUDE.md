@@ -123,7 +123,7 @@ Endpoints:
 | `GET /api/places` | Your home and saved places (gated) |
 | `PUT /api/places` | Replace home and saved places; invalid entries dropped (gated) |
 | `GET /api/disruptions` | Bay Area disruption pool. Live 511 SF Bay when `TRAFFIC_511_TOKEN` is set, else mocked |
-| `GET /api/meters?lat&lon` | **Real** SF metered streets (DataSF), grouped by street |
+| `GET /api/meters?lat&lon[&at]` | **Real** SF metered streets (DataSF), grouped by street, with the meter rule in force at `at` |
 | `GET /api/transit?dest_lat&dest_lon[&leave_at\|&arrive_by]` | Transit options from home, step by step, up to two transfers, every Bay Area agency (own planner over 511 GTFS), with live delays and service alerts laid over (`realtime.annotate`). `{routes, error?}` |
 | `GET /api/schedule` | Upcoming trips, calendar status, alert email |
 | `POST /api/schedule` | Add a manual trip (one-off `arrive_at`, or `days` + `time_of_day`) |
@@ -532,7 +532,15 @@ directly in code.
   honours `depart_at` but **ignores `arrive_by`** (it silently returns current
   traffic), so it asks with a departure 30 min before arrival, then again
   leaving that route's duration before arrival, and reports `leave_by_text`
-  for the email and brief. Plain `driving` was traffic-free.
+  for the email and brief. Plain `driving` was traffic-free. **How much of
+  the time is traffic** is measured against the same drive at 3 AM tomorrow
+  (page `route.freeFlow`, server `traffic_min`): the comparison with "usual"
+  alone called an 8:30 AM Bay Bridge drive "3 min slower" when 24 of its 44
+  minutes were traffic. `HEAVY_TRAFFIC_MIN` (12) or more makes it low risk
+  with "Expect traffic … allow 44 min", even when that jam is the normal one.
+  Server times compare against `scheduler.local_now()`, never
+  `datetime.now()`: Render runs on UTC, where a drive within 8 hours looked
+  past and silently got current traffic.
 - **Travel mode**: Drive / Walk / Bike tabs on the route card. All three
   profiles (`driving-traffic`, `walking`, `cycling`) are fetched in parallel on each
   pick, so every tab shows its own time and switching is instant; the choice
@@ -686,11 +694,24 @@ directly in code.
   big event's yellow still counts (low risk), since crowds spill. Items carry
   `type` to the brief. The "On route" number, bell and panel header count only
   what affects the trip; the rest are "minor notes".
-- **Parking** (`GET /api/meters`, auto-shows on a driving route): "Show on
-  map" zooms in and draws a curb line for each real metered street (snapped to
+- **Parking** (drives only; one collapsed row at the end of the route,
+  `toggleParkingOpen`): **garages by name** with the walk (`fetchGarages`,
+  Mapbox Search Box category `parking`, filtered to garages/lots within
+  900 m), then up to four streets with the **rule when you arrive**
+  (`mock_data.meter_rule_at`, SFMTA Meter Policies `qq7v-hds4`): paid until,
+  limit, free, or no parking (`TOW` tow-away, `ALT` loading). Only usable
+  meters count: flag M/T/P and grey/green cap — the file also lists meters
+  that are off and loading/motorcycle spaces, so raw counts were badly
+  inflated and are no longer shown. An event within 1 km of the destination
+  adds "a garage is the safer bet" (`parkingEvent`). "Show on map" zooms in and draws a curb line for each real metered street (snapped to
   the nearest road) and outlines for **real garages** — pulled from the map's
   own tile data via `querySourceFeatures` on `poi_label` (parking is tagged
   class `motorist` + maki `parking`), building footprint outlined.
+
+**Don't derive "hard to park" from meter payments.** Both ways were tried on
+the city's payment data (`imvp-dq3v`) and failed a sanity check: share of
+meters paid put Valencia St on a Saturday at 7 %, and price paid per hour
+rated Hayes Valley cheap. A real source is needed.
 
 Parking status: **everything shown is real** — metered streets (DataSF, violet
 dots + panel) and garages (map POIs). There is deliberately **no availability

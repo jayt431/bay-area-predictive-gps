@@ -244,13 +244,18 @@ def disruptions():
 
 @app.route("/api/meters")
 def meters():
-    """Real metered street parking near a point (SF DataSF), grouped by street."""
+    """Real metered street parking near a point (SF DataSF), grouped by street,
+    with the meter rules in force at `at` (Pacific ISO time; default now)."""
     try:
         lat = float(request.args.get("lat", ""))
         lon = float(request.args.get("lon", ""))
     except ValueError:
         return jsonify({"error": "numeric lat and lon query params are required"}), 400
-    return jsonify(mock_data.get_metered_streets(lat, lon))
+    try:
+        when = datetime.fromisoformat(request.args["at"]).replace(tzinfo=None) if request.args.get("at") else None
+    except ValueError:
+        when = None
+    return jsonify(mock_data.get_metered_streets(lat, lon, when=when))
 
 
 @app.route("/api/civic")
@@ -404,6 +409,9 @@ def _as_sentence(text: str) -> str:
     return text
 
 
+HEAVY_TRAFFIC_MIN = 12      # minutes lost to traffic, against empty roads, worth a headline
+
+
 def _fallback_brief(ctx: dict) -> dict:
     """Deterministic brief from the assembled trip, no model call."""
     # Only what is likely to affect the trip scores. Red is on the route; a
@@ -471,6 +479,14 @@ def _fallback_brief(ctx: dict) -> dict:
             # The headline has to say why it isn't "none".
             risk = "low"
             headline = f"Traffic to {dest} is about {delta} min slower than usual."
+    # An ordinary rush hour isn't worse than usual, but it is still traffic:
+    # saying "clear drive" at 8 AM because the jam is the normal one is wrong.
+    in_traffic = ctx.get("traffic_min")
+    if mode == "drive" and in_traffic is not None and in_traffic >= HEAVY_TRAFFIC_MIN and risk in ("none", "low") and not crowds:
+        risk = "low"
+        headline = f"Expect traffic to {dest}: allow {ctx.get('eta_min')} min, about {in_traffic} of it traffic."
+        if delta is None or delta < 5:
+            why = _as_sentence(why) + " That is normal for this time of day."
     if mode == "drive" and ctx.get("leave_by_text") and rec == "No action needed.":
         rec = f"Leave by {ctx['leave_by_text']}."
 
@@ -725,7 +741,7 @@ def schedule_settings():
 def get_events():
     """Big events whose busy window overlaps `from`..`to` (Pacific ISO times;
     default: the next three hours), each with a plain-English `reason`."""
-    now = datetime.now()
+    now = scheduler.local_now()          # Pacific; the server's own clock is UTC
     try:
         start = datetime.fromisoformat(request.args["from"]) if request.args.get("from") else now
         end = datetime.fromisoformat(request.args["to"]) if request.args.get("to") else start + timedelta(hours=3)
@@ -1011,6 +1027,7 @@ def _on_route(context: dict) -> list[str]:
 def _conditions(context: dict) -> dict:
     plan = context.get("transit") or {}
     return {"traffic_delta_min": context.get("traffic_delta_min"),
+            "traffic_min": context.get("traffic_min"),
             "live_delay_min": context.get("live_delay_min"),
             "on_route": _on_route(context),
             "live": (plan.get("live") or [])[:3]}

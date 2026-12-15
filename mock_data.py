@@ -610,15 +610,32 @@ def street_case(name: str) -> str:
 _METERS_URL = "https://data.sf.gov/resource/8vzz-qzz9.json"
 
 
-def get_metered_streets(lat: float, lon: float, radius: int = 350, max_streets: int = 6) -> dict:
+_METER_POLICIES_URL = "https://data.sf.gov/resource/qq7v-hds4.json"
+_POLICY_DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+
+
+def get_metered_streets(lat: float, lon: float, radius: int = 350, max_streets: int = 6,
+                        when: datetime | None = None) -> dict:
     """Real metered street parking near a point, from SF's DataSF open data.
 
-    Locations are real (every SFMTA meter), grouped by street. How full a
-    street is isn't published anywhere, so nothing here guesses at it.
+    Locations are real (every SFMTA meter), grouped by street, and each street
+    carries the meter rules in force at `when` (default now): paid until what
+    time and with what limit, or free.
+
+    Nothing here says how full a street gets. Two ways of deriving it from the
+    city's meter payments were tried and failed a sanity check — the share of
+    meters being paid put Valencia St on a Saturday afternoon at 7 %, level
+    with a quiet block, and the hourly price paid rated Hayes Valley on a
+    Saturday as cheap. A wrong "easy to park" is worse than none.
     """
     params = {
-        "$where": f"within_circle(shape,{lat},{lon},{radius}) AND on_offstreet_type='ON'",
-        "$select": "street_name,latitude,longitude",
+        # Only spaces an ordinary car can use. The file also holds meters that
+        # are switched off (flag U) and ones reserved by cap colour: yellow
+        # and red for loading, black for motorcycles. Counting those all
+        # showed hundreds of "spaces" downtown that nobody could park in.
+        "$where": (f"within_circle(shape,{lat},{lon},{radius}) AND on_offstreet_type='ON' "
+                   "AND active_meter_flag in('M','T','P') AND cap_color in('Grey','Green')"),
+        "$select": "street_name,latitude,longitude,post_id",
         "$limit": 800,
     }
     try:
@@ -629,15 +646,21 @@ def get_metered_streets(lat: float, lon: float, radius: int = 350, max_streets: 
         return {"error": f"meter fetch failed: {exc}", "streets": []}
 
     groups: dict[str, list[tuple[float, float]]] = {}
+    posts: dict[str, list[str]] = {}
     for r in rows:
         try:
             la, lo = float(r["latitude"]), float(r["longitude"])
         except (KeyError, TypeError, ValueError):
             continue
-        groups.setdefault(r.get("street_name") or "Unknown", []).append((lo, la))
+        name = r.get("street_name") or "Unknown"
+        groups.setdefault(name, []).append((lo, la))
+        if r.get("post_id"):
+            posts.setdefault(name, []).append(r["post_id"])
 
+    top = sorted(groups.items(), key=lambda kv: len(kv[1]), reverse=True)[:max_streets]
+    rules = _meter_rules([p for name, _ in top for p in posts.get(name, [])[:60]], when or _pacific_now())
     streets = []
-    for name, pts in groups.items():
+    for name, pts in top:
         clon = sum(p[0] for p in pts) / len(pts)
         clat = sum(p[1] for p in pts) / len(pts)
         streets.append({
@@ -646,10 +669,105 @@ def get_metered_streets(lat: float, lon: float, radius: int = 350, max_streets: 
             "lat": round(clat, 6),
             "lon": round(clon, 6),
             "note": "Metered — paid street parking",
+            "rules": _street_rule([rules[p] for p in posts.get(name, []) if p in rules]),
             "meters": [[round(lo, 6), round(la, 6)] for lo, la in pts[:40]],
         })
-    streets.sort(key=lambda s: s["count"], reverse=True)
-    return {"streets": streets[:max_streets]}
+    return {"streets": streets}
+
+
+def _street_rule(found: list[dict]) -> dict | None:
+    """One line for a street whose meters may differ: the commonest rule, and
+    "some spaces differ" when a good share of them say something else."""
+    if not found:
+        return None
+    counts: dict[str, int] = {}
+    for rule in found:
+        counts[rule["text"]] = counts.get(rule["text"], 0) + 1
+    text, n = max(counts.items(), key=lambda kv: kv[1])
+    rule = next(f for f in found if f["text"] == text)
+    return {**rule, "varies": n < 0.75 * len(found)}
+
+
+def _pacific_now() -> datetime:
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("America/Los_Angeles")).replace(tzinfo=None)
+    except Exception:
+        return datetime.now()
+
+
+def _meter_rules(post_ids: list[str], when: datetime) -> dict[str, dict]:
+    """The rule in force at `when` for each meter, from SFMTA's Meter Policies
+    (updated daily): `{"paid": bool, "text": "Paid until 10 PM · 4 h limit"}`.
+    A meter with no answer is simply left out."""
+    if not post_ids:
+        return {}
+    quoted = ",".join("'" + p.replace("'", "") + "'" for p in post_ids)
+    stamp = when.strftime("%Y-%m-%dT%H:%M:%S")
+    try:
+        resp = requests.get(_METER_POLICIES_URL, timeout=15, params={
+            "$where": (f"postid in({quoted}) AND dayofweek='{_POLICY_DAYS[when.weekday()]}' "
+                       f"AND startdate <= '{stamp}' AND enddate > '{stamp}'"),
+            "$select": "postid,starttime,endtime,scheduletype,timelimitminutes", "$limit": 5000})
+        resp.raise_for_status()
+        rows = resp.json()
+    except Exception:
+        return {}
+    by_post: dict[str, list[dict]] = {}
+    for r in rows:
+        by_post.setdefault(r.get("postid"), []).append(r)
+    return {post: rule for post, periods in by_post.items() if (rule := meter_rule_at(periods, when))}
+
+
+def _minutes(clock: str) -> int:
+    hours, _, mins = (clock or "0:00").partition(":")
+    return int(hours) * 60 + int(mins or 0)
+
+
+def _clock_text(minutes: int) -> str:
+    if minutes >= 24 * 60:
+        return "midnight"
+    hour, minute = divmod(minutes, 60)
+    return f"{hour % 12 or 12}{f':{minute:02d}' if minute else ''} {'AM' if hour < 12 else 'PM'}"
+
+
+def meter_rule_at(periods: list[dict], when: datetime) -> dict | None:
+    """One day's schedule for a meter -> what applies at `when`.
+
+    `OP` is paid parking. `TOW` is a tow-away lane and `ALT` is set aside for
+    loading: neither is parking, and both matter even when they start later,
+    while the car is still there. `FREE`, and `PRE` (the early-morning prepay
+    window), cost nothing yet."""
+    try:
+        spans = sorted((_minutes(p["starttime"]), _minutes(p["endtime"]), p.get("scheduletype"),
+                        int(p["timelimitminutes"]) if p.get("timelimitminutes") else None) for p in periods)
+    except (KeyError, ValueError):
+        return None
+    now = when.hour * 60 + when.minute
+    blocked = {"TOW": "tow-away", "ALT": "loading only"}
+    current = next((x for x in spans if x[0] <= now < x[1]), None)
+    if not current:
+        return None
+    if current[2] in blocked:
+        return {"paid": False, "blocked": True,
+                "text": f"No parking until {_clock_text(current[1])} ({blocked[current[2]]})"}
+    closing = next((x for x in spans if x[0] > now and x[2] in blocked), None)
+    warn = f" · {blocked[closing[2]]} from {_clock_text(closing[0])}" if closing else ""
+    paid = [x for x in spans if x[2] == "OP"]
+    if current[2] == "OP":
+        end = current[1]
+        for x in paid:                              # paid periods that follow on without a gap
+            if x[0] == end:
+                end = x[1]
+        limit = current[3]
+        limit_text = ("" if not limit else "" if limit >= 24 * 60
+                      else f" · {limit // 60} h limit" if limit % 60 == 0 else f" · {limit} min limit")
+        until = "Paid" if closing and closing[0] == end else f"Paid until {_clock_text(end)}"
+        return {"paid": True, "blocked": False, "text": until + limit_text + warn}
+    later = next((x for x in paid if x[0] > now), None)
+    if later:
+        return {"paid": False, "blocked": False, "text": f"Free now · meters start at {_clock_text(later[0])}{warn}"}
+    return {"paid": False, "blocked": False, "text": ("Free all day" if not paid else "Free for the rest of the day") + warn}
 
 
 
