@@ -37,7 +37,7 @@ function updateSummary(name, route) {
   document.body.classList.toggle("multi-stop", stops.length > 1);
   renderStopList(route);
   const miles = (route.distance / 1609.34).toFixed(1);
-  document.getElementById("rs-eta").innerHTML = formatDuration(route.duration).replace(/([a-z]+)/g, "<small>$1</small>");
+  document.getElementById("rs-eta").innerHTML = formatDuration(route.duration).replace(/ ?([a-z]+)/g, "<small>$1</small>");
   document.getElementById("rs-dist").textContent = `${miles} miles`;
 }
 

@@ -505,7 +505,7 @@ function renderModeTabs() {
     const r = routeOptions[m.id];
     const time = r ? formatDuration(r.duration)
       : m.id === "transit" ? transitShortReason()
-      : needsFerry.has(m.profile) ? "No way" : "None";
+      : needsFerry.has(m.profile) ? "None" : "None";
     const why = !r && m.id === "transit" && transitError ? `title="${escapeHtml(transitError)}"` : "";
     const waiting = pendingModes.has(m.id);
     return `<button class="mode-tab${m.id === travelMode ? " on" : ""}${waiting ? " waiting" : ""}" ${r ? "" : "disabled"} ${why}
