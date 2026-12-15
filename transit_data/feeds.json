@@ -178,8 +178,8 @@
     "agency": "VTA",
     "start": "20261026",
     "end": "20270110",
-    "version": "20261203",
-    "generated": "12/3/2026 9:17:41 PM"
+    "version": "20261214",
+    "generated": "12/14/2026 10:45:27 PM"
   },
   "SE": {
     "agency": "Solano Express",
@@ -225,17 +225,17 @@
   },
   "SR": {
     "agency": "Santa Rosa CityBus",
-    "start": "20260929",
+    "start": "20261213",
     "end": "20270213",
-    "version": "20261109",
-    "generated": "11/9/2026 10:10:48 AM"
+    "version": "20261214",
+    "generated": "12/14/2026 10:55:25 PM"
   },
   "SS": {
     "agency": "South City Shuttle",
     "start": "20240624",
     "end": "20270101",
-    "version": "20260618",
-    "generated": "6/18/2026 11:15:08 PM"
+    "version": "20261214",
+    "generated": "12/14/2026 10:57:22 PM"
   },
   "ST": {
     "agency": "SolTrans",
