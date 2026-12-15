@@ -318,6 +318,12 @@ at (Valencia St on a Saturday: 7% full), probably because many drivers don't
 pay. A wrong "easy to park" is worse than none. The one warning it does give
 is when a game or concert is on at the destination.
 
+### Ten visits and you're locked out
+Found while taking pictures for the README: the app counted every page load
+without a passcode as a *wrong* passcode. Open it ten times in fifteen minutes
+and it refused the right one too. The lock exists to stop guessing, and
+sending nothing isn't a guess, so only real wrong answers count now.
+
 ### Keeping score
 The honest question about this app is whether its forecasts are any good, and
 whether they ever change what you do. Until now there was no way to answer
@@ -539,7 +545,7 @@ do. Picking now waits for the map.
 ### A test suite that runs on every push
 Almost every bug this project hit was found by a check run once by hand and
 then thrown away — so nothing stopped the same bug coming back. Those checks
-are now a permanent suite of 91 tests that runs in about three seconds, needs
+are now a permanent suite of 92 tests that runs in about three seconds, needs
 no keys and no internet, and runs automatically on GitHub on every push.
 
 Most tests are named after the bug they guard: "the summary comes from the

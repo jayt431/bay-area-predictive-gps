@@ -72,3 +72,18 @@ def test_a_trip_planned_for_later_still_gets_a_forecast(client):
     res = client.post("/api/brief", json={"destination": "Chase Center", "mode": "drive", "eta_min": 9,
                                           "distance_mi": 1.6, "disruptions": [], "parking": [], "depart_at": later})
     assert res.status_code == 200 and res.get_json()["alert"]["risk"] == "none"
+
+
+def test_opening_the_app_locked_is_not_a_wrong_passcode(client):
+    # Ten page loads without a passcode used to lock out the right one too.
+    import app
+    app._failures.clear()
+    with mock.patch.dict(os.environ, {"SCHEDULE_PASSCODE": "s3cret"}):
+        for _ in range(12):
+            assert client.get("/api/places").status_code == 401
+        assert client.get("/api/places", headers={"X-Schedule-Passcode": "s3cret"}).status_code == 200
+        # Guessing is still cut off, right answer included.
+        for _ in range(10):
+            client.get("/api/places", headers={"X-Schedule-Passcode": "wrong"})
+        assert client.get("/api/places", headers={"X-Schedule-Passcode": "s3cret"}).status_code == 429
+    app._failures.clear()

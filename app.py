@@ -583,7 +583,11 @@ def requires_passcode(view):
         if _throttled(ip):
             return jsonify({"error": "too many attempts; try again later"}), 429
         if not _passcode_ok():
-            _record_failure(ip)
+            # Only a wrong passcode is a guess. Every page load asks for your
+            # places, so counting requests with none locked out anyone who
+            # opened the app ten times in 15 minutes.
+            if request.headers.get(PASSCODE_HEADER):
+                _record_failure(ip)
             # `locked` tells the UI to ask for the passcode rather than show an error.
             return jsonify({"error": "locked", "locked": True}), 401
         _failures.pop(ip, None)

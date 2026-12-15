@@ -2225,6 +2225,9 @@
       // "No action needed" under "Clear drive" says nothing; only real advice shows.
       const rec = (a.recommendation || "").trim();
       document.getElementById("brief-rec").textContent = /^no action needed\.?$/i.test(rec) ? "" : rec;
+      // The forecast makes the phone's sheet taller, which can cover the start
+      // of the route: fit again now that its height is final.
+      if (isPhone() && lastRouteBounds && !document.body.classList.contains("trip-mode")) setTimeout(fitRoute, 0);
     }
 
     // ---- Parking (panel auto-shows; geometry renders on "Show on map") ----
@@ -3040,7 +3043,7 @@
         ? (delta >= 3 || delta <= -3 ? `Traffic is ${versus} ${hour}` : `Traffic is normal ${hour}`)
         : inTraffic >= 12 ? `Traffic is ${versus} ${hour}`       // the forecast below gives the minutes
         : inTraffic >= 5 ? `Includes about ${inTraffic} min of traffic, ${versus} ${hour}`
-        : delta >= 3 ? `Light traffic, but ${versus} ${hour}` : "Roads are clear";
+        : delta >= 3 ? `Light traffic, but ${versus} ${hour}` : timeMode === "now" ? "Roads are clear" : "Roads are usually clear then";
     }
 
     function updateSummary(name, route, onRoute) {

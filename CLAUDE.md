@@ -226,7 +226,9 @@ be more surface than the thing it protects. The passcode travels in an
 `X-Schedule-Passcode` header, which cannot be sent cross-origin without CORS,
 so there is no CSRF surface and no server-side session. The browser keeps it in
 `localStorage`; a 401 re-shows the lock panel. Ten wrong attempts from one IP
-start a 15-minute cooldown, because a short shared secret is otherwise
+start a 15-minute cooldown (requests with **no** passcode don't count: every
+page load makes one, and counting them locked people out), because a short
+shared secret is otherwise
 guessable — the cooldown rejects the correct passcode too, by design.
 
 `POST /api/alerts/run` accepts either `CRON_SECRET` (for the nightly job) or
@@ -419,7 +421,11 @@ Long-term goals:
 **Phase 4 — Ship**
 - [x] Deployed to Render (free tier)
 - [x] Live at https://bay-area-predictive-gps.onrender.com
-- [ ] GitHub README with demo recording for portfolio
+- [x] GitHub README (2026-12). Its pictures come from
+  `scripts/take_screenshots.mjs`, which needs a locked local app so the demo
+  address is shown, never the real home. Keep README claims true: no accuracy
+  figures until the prediction log supports one
+- [ ] Demo recording
 
 **Phase 5 — Map-first GPS (built, ongoing)**
 The homepage (`templates/index.html`, served at `/`) is now a single-user GPS
