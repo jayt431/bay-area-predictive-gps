@@ -799,6 +799,9 @@ def get_traffic_baseline(route_id: str) -> dict:
 _OW_URL = "https://api.openweathermap.org/data/2.5/forecast"
 
 
+_weather_cache: dict[tuple[float, float], tuple[float, dict]] = {}
+
+
 def get_weather_at(lat: float, lon: float, date: str, win_start: int, win_end: int,
                    area: str = "the Bay Area") -> dict:
     """Live forecast for a point, filtered to an hour window on `date`.
@@ -815,14 +818,22 @@ def get_weather_at(lat: float, lon: float, date: str, win_start: int, win_end: i
     if not key:
         return {"date": date, "error": "OPENWEATHER_API_KEY not set", "alerts": []}
 
+    # The forecast changes every three hours; the same neighbourhood asked
+    # about again within half an hour gets the same answer.
+    spot = (round(lat, 1), round(lon, 1))
+    kept = _weather_cache.get(spot)
     try:
-        resp = requests.get(
-            _OW_URL,
-            params={"lat": lat, "lon": lon, "appid": key, "units": "imperial"},
-            timeout=10,
-        )
-        resp.raise_for_status()
-        data = resp.json()
+        if kept and time.monotonic() - kept[0] < 1800:
+            data = kept[1]
+        else:
+            resp = requests.get(
+                _OW_URL,
+                params={"lat": lat, "lon": lon, "appid": key, "units": "imperial"},
+                timeout=10,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            _weather_cache[spot] = (time.monotonic(), data)
     except Exception as exc:
         return {"date": date, "error": f"weather fetch failed: {exc}", "alerts": []}
 

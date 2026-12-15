@@ -20,6 +20,7 @@ import hmac
 import json
 import os
 import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -44,6 +45,28 @@ from agent import RouteIntelligenceAgent, api_key_present
 
 app = Flask(__name__)
 store.init_db()
+
+
+# The open endpoints each cost something shared: the weather plan's daily
+# calls, 511's hourly budget, or the one small server's time. A person planning
+# trips stays far below this; a script in a loop doesn't.
+_LIMITED = ("/api/brief", "/api/transit", "/api/meters", "/api/civic")
+_PER_MINUTE = 60
+_recent_calls: dict[str, list[float]] = {}
+
+
+@app.before_request
+def _limit_rate():
+    if request.path not in _LIMITED:
+        return None
+    now, ip = time.monotonic(), _client_ip()
+    calls = [t for t in _recent_calls.get(ip, []) if now - t < 60]
+    if len(calls) >= _PER_MINUTE:
+        return jsonify({"error": "Too many requests. Wait a minute and try again."}), 429
+    if len(_recent_calls) > 5000:                # forget quiet addresses
+        _recent_calls.clear()
+    _recent_calls[ip] = calls + [now]
+    return None
 
 
 @app.before_request
@@ -83,6 +106,10 @@ def cache_stamped_assets(resp):
 
 @app.route("/")
 def index():
+    # Start loading the timetables while the person is still typing, so the
+    # first transit answer after a restart doesn't take ten seconds.
+    if not transit.loaded() and not app.testing:
+        threading.Thread(target=transit.warm, daemon=True).start()
     return render_template("index.html", mapbox_token=os.environ.get("MAPBOX_TOKEN", ""), home=mock_data.HOME)
 
 
@@ -383,6 +410,11 @@ def _live_conditions(ctx: dict) -> tuple[dict, dict]:
 
     lat, lon, area = _weather_point(ctx)
 
+    # Only the model reads headlines. The rule-based forecast never uses them,
+    # and the free news plan allows 100 requests a day: a handful of visitors
+    # would have spent it on nothing.
+    if not api_key_present():
+        return _weather_for_trip(lat, lon, now, eta_min, area), {"articles": []}
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
             w = pool.submit(_weather_for_trip, lat, lon, now, eta_min, area)
@@ -568,7 +600,12 @@ def _schedule_passcode() -> str:
 
 
 def _client_ip() -> str:
-    # Render sits behind a proxy, so the real client is first in the chain.
+    # Cloudflare fronts Render and sets this one itself. X-Forwarded-For is
+    # only a fallback: its first entry is whatever the caller claims, which
+    # would let someone guess passcodes from a new "address" every time.
+    direct = request.headers.get("CF-Connecting-IP", "").strip()
+    if direct:
+        return direct
     forwarded = request.headers.get("X-Forwarded-For", "")
     return (forwarded.split(",")[0].strip() if forwarded else request.remote_addr) or "unknown"
 

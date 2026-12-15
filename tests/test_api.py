@@ -102,3 +102,29 @@ def test_health_says_when_mapbox_refuses_the_server(client):
         with mock.patch("mapbox.requests.get", return_value=mock.Mock(status_code=200)) as asked:
             assert mapbox.status() == "ok"
         assert asked.call_args.kwargs["params"]["access_token"] == "server"
+
+
+def test_the_open_endpoints_are_rate_limited_per_caller(client):
+    import app
+    app._recent_calls.clear()
+    ask = lambda ip: client.get("/api/meters?lat=x", headers={"CF-Connecting-IP": ip}).status_code
+    assert [ask("1.1.1.1") for _ in range(app._PER_MINUTE)].count(429) == 0
+    assert ask("1.1.1.1") == 429 and ask("2.2.2.2") == 400      # someone else is unaffected
+    app._recent_calls.clear()
+
+
+def test_passcode_guesses_cant_hide_behind_a_made_up_address(client):
+    # X-Forwarded-For starts with whatever the caller writes there.
+    import app
+    app._failures.clear()
+    with mock.patch.dict(os.environ, {"SCHEDULE_PASSCODE": "s3cret"}):
+        codes = [client.get("/api/places", headers={"X-Schedule-Passcode": "no", "CF-Connecting-IP": "9.9.9.9",
+                                                     "X-Forwarded-For": f"10.0.0.{i}"}).status_code for i in range(11)]
+    assert codes[-1] == 429
+    app._failures.clear()
+
+
+def test_no_news_is_fetched_without_a_model_to_read_it(client):
+    with mock.patch("mock_data.get_news_for_area") as news:
+        client.post("/api/brief", json={"destination": "x", "mode": "drive"})
+    assert not news.called

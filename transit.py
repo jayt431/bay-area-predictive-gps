@@ -93,6 +93,14 @@ def available() -> bool:
     return (_DATA_DIR / "feeds.json").exists()
 
 
+def loaded() -> bool:
+    return _data is not None
+
+
+def warm() -> None:
+    _load()
+
+
 def _load() -> dict | None:
     """Merge every agency's files once, on first use rather than at startup,
     so the app still boots fast after a free-tier spin-down.
