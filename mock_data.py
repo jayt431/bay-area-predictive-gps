@@ -823,7 +823,7 @@ def get_weather_at(lat: float, lon: float, date: str, win_start: int, win_end: i
     spot = (round(lat, 1), round(lon, 1))
     kept = _weather_cache.get(spot)
     try:
-        if kept and time.monotonic() - kept[0] < 1800:
+        if kept and monotonic() - kept[0] < 1800:
             data = kept[1]
         else:
             resp = requests.get(
@@ -833,7 +833,7 @@ def get_weather_at(lat: float, lon: float, date: str, win_start: int, win_end: i
             )
             resp.raise_for_status()
             data = resp.json()
-            _weather_cache[spot] = (time.monotonic(), data)
+            _weather_cache[spot] = (monotonic(), data)
     except Exception as exc:
         return {"date": date, "error": f"weather fetch failed: {exc}", "alerts": []}
 

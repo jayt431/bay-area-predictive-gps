@@ -204,3 +204,18 @@ def test_ticketmaster_parsing_skips_small_cancelled_and_untimed():
     with mock.patch("events.requests.get", return_value=response):
         found = events._ticketmaster("key", now)
     assert [e["name"] for e in found] == ["Big show"]
+
+
+def test_weather_is_asked_once_per_neighbourhood():
+    import os
+    import mock_data
+    mock_data._weather_cache.clear()
+    day = {"city": {"timezone": 0}, "list": [{"dt": 1797940800, "weather": [{"main": "Rain", "description": "light rain"}],
+                                               "main": {"temp": 55}, "wind": {"speed": 5}, "pop": 0.8}]}
+    response = mock.Mock(json=lambda: day, raise_for_status=lambda: None)
+    with mock.patch.dict(os.environ, {"OPENWEATHER_API_KEY": "k"}), \
+         mock.patch("mock_data.requests.get", return_value=response) as asked:
+        for _ in range(3):
+            out = mock_data.get_weather_at(37.79, -122.39, "2026-12-22", 0, 23)
+    assert asked.call_count == 1 and "error" not in out
+    mock_data._weather_cache.clear()
