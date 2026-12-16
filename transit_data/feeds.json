@@ -10,8 +10,8 @@
     "agency": "AC Transit",
     "start": "20260809",
     "end": "20270403",
-    "version": "20260809",
-    "generated": "8/9/2026 1:08:14 AM"
+    "version": "20261215",
+    "generated": "12/15/2026 8:32:21 PM"
   },
   "AF": {
     "agency": "Angel Island Ferry",
@@ -171,8 +171,8 @@
     "agency": "SF Bay Ferry",
     "start": "20261102",
     "end": "20270228",
-    "version": "20261214",
-    "generated": "12/14/2026 6:58:00 PM"
+    "version": "20261215",
+    "generated": "12/15/2026 8:38:36 PM"
   },
   "SC": {
     "agency": "VTA",
@@ -185,8 +185,8 @@
     "agency": "Solano Express",
     "start": "20260803",
     "end": "20280731",
-    "version": "20261201",
-    "generated": "12/1/2026 11:24:40 AM"
+    "version": "20261215",
+    "generated": "12/15/2026 8:40:24 PM"
   },
   "SF": {
     "agency": "Muni",
@@ -218,10 +218,10 @@
   },
   "SO": {
     "agency": "Sonoma County Transit",
-    "start": "20261030",
+    "start": "20261118",
     "end": "20270213",
-    "version": "20261105",
-    "generated": "11/5/2026 10:53:27 AM"
+    "version": "20261215",
+    "generated": "12/15/2026 8:48:37 PM"
   },
   "SR": {
     "agency": "Santa Rosa CityBus",
