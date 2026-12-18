@@ -31,8 +31,8 @@
     "agency": "BART",
     "start": "20260810",
     "end": "20270110",
-    "version": "20261126",
-    "generated": "11/26/2026 10:39:32 AM"
+    "version": "20261217",
+    "generated": "12/17/2026 10:46:47 AM"
   },
   "CC": {
     "agency": "County Connection",
@@ -220,15 +220,15 @@
     "agency": "Sonoma County Transit",
     "start": "20261118",
     "end": "20270213",
-    "version": "20261215",
-    "generated": "12/15/2026 8:48:37 PM"
+    "version": "20261217",
+    "generated": "12/17/2026 10:57:06 AM"
   },
   "SR": {
     "agency": "Santa Rosa CityBus",
     "start": "20261213",
     "end": "20270213",
-    "version": "20261216",
-    "generated": "12/16/2026 10:26:44 AM"
+    "version": "20261217",
+    "generated": "12/17/2026 11:04:28 AM"
   },
   "SS": {
     "agency": "South City Shuttle",
