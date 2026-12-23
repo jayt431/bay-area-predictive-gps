@@ -30,9 +30,9 @@
   "BA": {
     "agency": "BART",
     "start": "20260810",
-    "end": "20270110",
-    "version": "20261217",
-    "generated": "12/17/2026 10:46:47 AM"
+    "end": "20270808",
+    "version": "20261222",
+    "generated": "12/22/2026 2:34:02 PM"
   },
   "CC": {
     "agency": "County Connection",
@@ -128,9 +128,9 @@
   "MC": {
     "agency": "MV Community Shuttle",
     "start": "20241129",
-    "end": "20271224",
-    "version": "20261216",
-    "generated": "12/16/2026 10:08:06 AM"
+    "end": "20280101",
+    "version": "20261223",
+    "generated": "12/23/2026 1:22:17 AM"
   },
   "MV": {
     "agency": "MVgo",
@@ -178,8 +178,8 @@
     "agency": "VTA",
     "start": "20261026",
     "end": "20270110",
-    "version": "20261214",
-    "generated": "12/14/2026 10:45:27 PM"
+    "version": "20261222",
+    "generated": "12/22/2026 9:10:11 PM"
   },
   "SE": {
     "agency": "Solano Express",
@@ -220,8 +220,8 @@
     "agency": "Sonoma County Transit",
     "start": "20261118",
     "end": "20270213",
-    "version": "20261217",
-    "generated": "12/17/2026 10:57:06 AM"
+    "version": "20261222",
+    "generated": "12/22/2026 10:54:48 AM"
   },
   "SR": {
     "agency": "Santa Rosa CityBus",
@@ -232,10 +232,10 @@
   },
   "SS": {
     "agency": "South City Shuttle",
-    "start": "20240624",
-    "end": "20270101",
-    "version": "20261214",
-    "generated": "12/14/2026 10:57:22 PM"
+    "start": "20250602",
+    "end": "20270625",
+    "version": "20261222",
+    "generated": "12/22/2026 2:38:00 PM"
   },
   "ST": {
     "agency": "SolTrans",
