@@ -220,15 +220,15 @@
     "agency": "Sonoma County Transit",
     "start": "20261118",
     "end": "20270213",
-    "version": "20261222",
-    "generated": "12/22/2026 10:54:48 AM"
+    "version": "20261224",
+    "generated": "12/24/2026 10:23:25 AM"
   },
   "SR": {
     "agency": "Santa Rosa CityBus",
     "start": "20261213",
     "end": "20270213",
-    "version": "20261217",
-    "generated": "12/17/2026 11:04:28 AM"
+    "version": "20261224",
+    "generated": "12/24/2026 10:32:49 AM"
   },
   "SS": {
     "agency": "South City Shuttle",
