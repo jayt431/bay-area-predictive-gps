@@ -37,9 +37,9 @@
   "CC": {
     "agency": "County Connection",
     "start": "20260823",
-    "end": "20270109",
-    "version": "20260822",
-    "generated": "8/22/2026 9:22:31 PM"
+    "end": "20270328",
+    "version": "20261231",
+    "generated": "12/31/2026 12:17:46 PM"
   },
   "CE": {
     "agency": "ACE",
@@ -225,10 +225,10 @@
   },
   "SR": {
     "agency": "Santa Rosa CityBus",
-    "start": "20261213",
+    "start": "20270101",
     "end": "20270213",
-    "version": "20261225",
-    "generated": "12/25/2026 10:19:32 AM"
+    "version": "20270101",
+    "generated": "1/1/2027 10:14:50 AM"
   },
   "SS": {
     "agency": "South City Shuttle",
